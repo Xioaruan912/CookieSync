@@ -26,7 +26,7 @@
     "lucide-react": "^0.394.0",
     "pako": "^2.1.0",
     "sonner": "^1.5.0",
-    "tailwind-merge": "^2.3.0"
+    "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
     "@sync-your-cookie/protobuf": "workspace:*",
