@@ -75,9 +75,11 @@ export async function ensureDeviceMetadata() {
     .update({
       localDeviceId: identity.deviceId,
       localDeviceName: identity.deviceName,
+      localUaFamily: currentUserAgentFamily(),
       deviceRole: currentRole,
       activeDeviceId: cached?.activeDeviceId || identity.deviceId,
       activeDeviceName: cached?.activeDeviceName || identity.deviceName,
+      ...(cached?.leaseAt ? { activeLeaseAt: cached.leaseAt } : {}),
     })
     .catch(() => {});
   return identity;
@@ -203,6 +205,16 @@ export async function handleUserActivity(
     const uaMismatch =
       !!remoteDesktop.userAgentFamily && !!localUaFamily && remoteDesktop.userAgentFamily !== localUaFamily;
 
+    const peerPatch =
+      fromOtherDevice
+        ? {
+            lastPeerDeviceId: remoteDesktop.deviceId,
+            lastPeerDeviceName: remoteDesktop.deviceName,
+            lastPeerUaFamily: remoteDesktop.userAgentFamily,
+            lastPeerSeenAt: remoteDesktop.leaseAt || Date.now(),
+          }
+        : {};
+
     if (fromOtherDevice && trigger !== 'manual') {
       const flap = evaluateSlotFlap(recentTakeovers, Date.now());
       recentTakeovers = flap.recent;
@@ -212,8 +224,10 @@ export async function handleUserActivity(
           phase: 'idle',
           activeDeviceId: remoteDesktop.deviceId,
           activeDeviceName: remoteDesktop.deviceName,
+          activeLeaseAt: remoteDesktop.leaseAt,
           flapCooldownUntil,
           note: `检测到多台主机同时活跃（${remoteDesktop.deviceName}），已进入 60 秒只拉不推保护期`,
+          ...peerPatch,
           ...mobilePatch,
         });
         return { role: 'standby', tookOver: false, previousDeviceName: remoteDesktop.deviceName };
@@ -224,7 +238,9 @@ export async function handleUserActivity(
       phase: 'taking-over',
       activeDeviceId: remoteDesktop.deviceId,
       activeDeviceName: remoteDesktop.deviceName,
+      activeLeaseAt: remoteDesktop.leaseAt,
       error: '',
+      ...peerPatch,
       ...mobilePatch,
     });
 
@@ -276,12 +292,14 @@ export async function handleUserActivity(
         phase: 'idle',
         activeDeviceId: claimedDesktop.deviceId,
         activeDeviceName: claimedDesktop.deviceName,
+        activeLeaseAt: claimedDesktop.leaseAt,
         lastCheck: now,
         ...(fromOtherDevice ? { lastTakeoverAt: now } : {}),
         note,
         error: '',
         discardedTabsCount: 0,
         flapCooldownUntil: 0,
+        ...peerPatch,
         ...mobilePatchFromLease(claimResult.lease),
       });
 
@@ -418,6 +436,15 @@ export async function checkIfLeaseLost(clearStaleQueue: () => Promise<void>): Pr
     await autoSyncStatusStorage.update(mobilePatchFromLease(lease)).catch(() => {});
     const desktopSlot = getLeaseSlot(lease, 'desktop');
     if (desktopSlot && desktopSlot.deviceId !== identity.deviceId) {
+      await autoSyncStatusStorage
+        .update({
+          lastPeerDeviceId: desktopSlot.deviceId,
+          lastPeerDeviceName: desktopSlot.deviceName,
+          lastPeerUaFamily: desktopSlot.userAgentFamily,
+          lastPeerSeenAt: desktopSlot.leaseAt || Date.now(),
+          activeLeaseAt: desktopSlot.leaseAt,
+        })
+        .catch(() => {});
       await enterStandby('lost-lease', {
         clearStaleQueue,
         newOwner: { deviceId: desktopSlot.deviceId, deviceName: desktopSlot.deviceName },

@@ -231,7 +231,7 @@ export function OverviewPanel() {
 
   return (
     <div className="overview-console">
-      <DeviceStatus connected={connected} busy={!!operation} operation={operation?.direction} onSync={load} />
+      <DeviceStatus connected={connected} busy={!!operation} operation={operation?.direction} sites={sites} onSync={load} />
 
       <div className="overview-desk">
         <section ref={listCard} className="overview-list-card" aria-label={t('网站列表', 'Site list')}>
@@ -322,7 +322,24 @@ export function OverviewPanel() {
                         setSelectedDomain(site.domain);
                         if (window.matchMedia(narrowLayout).matches) setDialog({ kind: 'site', domain: site.domain });
                       }}>
-                      <strong title={site.domain}>{site.domain}</strong>
+                      <span className="overview-site-name">
+                        <strong title={site.domain}>{site.domain}</strong>
+                        {site.health?.state === 'ok' && !site.health.loginKeysMissing ? (
+                          <span
+                            className="overview-health-pill"
+                            data-state="ok"
+                            title={t('登录状态有效', 'Session valid')}>
+                            {site.health.userName || t('有效', 'Valid')}
+                          </span>
+                        ) : site.health?.state === 'invalid' || site.health?.loginKeysMissing ? (
+                          <span
+                            className="overview-health-pill"
+                            data-state="invalid"
+                            title={t('登录已失效，点击查看或去 Adaptations 扫码修复', 'Session expired')}>
+                            {t('登录失效', 'Expired')}
+                          </span>
+                        ) : null}
+                      </span>
                       <SiteState site={site} connected={connected} />
                       <ChevronRight size={15} className="overview-chevron" aria-hidden="true" />
                     </button>

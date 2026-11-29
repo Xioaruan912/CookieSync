@@ -2,7 +2,7 @@ import { useGSAP } from '@gsap/react';
 import { useLocale, type OverviewRow } from '@sync-your-cookie/shared';
 import { Button } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { ArrowDownToLine, ArrowUpFromLine, Loader2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Loader2, QrCode } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TransferDirection } from './DeviceStatus';
 
@@ -121,12 +121,17 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
     setConfirm(undefined);
   };
 
+  const healthExpired = site.health?.state === 'invalid' || !!site.health?.loginKeysMissing;
   const healthLabel =
-    site.health?.state === 'ok'
-      ? t('有效', 'Valid')
-      : site.health?.state === 'invalid'
-        ? t('失效', 'Expired')
-        : t('未验证', 'Unchecked');
+    site.health?.state === 'ok' && !site.health.loginKeysMissing
+      ? site.health.userName
+        ? t(`有效（${site.health.userName}）`, `Valid (${site.health.userName})`)
+        : t('有效', 'Valid')
+      : healthExpired
+        ? t('登录已失效', 'Session expired')
+        : site.health?.state === 'unknown'
+          ? t('验证未完成', 'Check incomplete')
+          : t('未验证', 'Unchecked');
   const rows =
     tab === 'storage'
       ? [
@@ -146,7 +151,36 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
             [t('同步状态', 'Sync status'), <SiteState site={site} connected={connected} />],
             [t('同步方向', 'Sync mode'), rulesLabel(site, isEn)],
             [t('最近同步', 'Last sync'), displayDate(isEn, Math.max(site.lastPushAt || 0, site.lastPullAt || 0))],
-            ...(site.health ? [[t('登录状态', 'Session health'), healthLabel]] : []),
+            ...(site.health
+              ? [
+                  [
+                    t('登录状态', 'Session health'),
+                    <span
+                      key="health"
+                      className="overview-site-state"
+                      data-tone={
+                        site.health.state === 'ok' && !site.health.loginKeysMissing
+                          ? 'live'
+                          : healthExpired
+                            ? 'warn'
+                            : 'muted'
+                      }>
+                      <span
+                        className="overview-status-dot"
+                        data-tone={
+                          site.health.state === 'ok' && !site.health.loginKeysMissing
+                            ? 'live'
+                            : healthExpired
+                              ? 'warn'
+                              : 'muted'
+                        }
+                        aria-hidden="true"
+                      />
+                      {healthLabel}
+                    </span>,
+                  ],
+                ]
+              : []),
           ];
 
   const visibleTabs = detailTabs.filter(([key]) => key !== 'issues' || hasIssues);
@@ -248,6 +282,14 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
               <ArrowDownToLine size={14} aria-hidden="true" />
               {t('拉取到本机', 'Pull to Device')}
             </Button>
+            {healthExpired ? (
+              <Button size="sm" variant="outline" className="ov-btn-outline ov-btn-repair" asChild>
+                <a href="#adaptations">
+                  <QrCode size={14} aria-hidden="true" />
+                  {t('去扫码修复', 'Repair Login')}
+                </a>
+              </Button>
+            ) : null}
           </>
         )}
       </div>

@@ -31,7 +31,7 @@ const manifest = Object.assign(
     name: '__MSG_extensionName__',
     version: packageJson.version,
     description: '__MSG_extensionDescription__',
-    permissions: ['cookies', 'activeTab', 'tabs', 'storage', 'alarms', 'downloads', 'idle', 'scripting'].concat(
+    permissions: ['cookies', 'tabs', 'storage', 'alarms', 'downloads', 'idle', 'scripting'].concat(
       sidePanelConfig.permissions,
     ),
     host_permissions: ['<all_urls>'],
@@ -57,13 +57,6 @@ const manifest = Object.assign(
     icons: {
       128: 'icon-128.png',
     },
-    content_scripts: [
-      {
-        matches: ['*://*/*'],
-        js: ['content/index.iife.js'],
-        run_at: 'document_start',
-      },
-    ],
     web_accessible_resources: [
       {
         resources: ['*.js', '*.css', '*.svg', 'icon-128.png', 'icon-34.png'],
