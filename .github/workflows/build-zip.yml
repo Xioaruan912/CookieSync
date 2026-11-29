@@ -2,10 +2,10 @@ name: Build and release Chrome Web Store package
 
 on:
   push:
-    branches: [webstore]
-    tags: ['webstore-v*']
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches: [webstore]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,12 +38,12 @@ jobs:
 
   release:
     needs: build
-    if: (github.ref == 'refs/heads/webstore' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/webstore-v') || github.event_name == 'workflow_dispatch'
+    if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: cookiesync-release-webstore
+      group: cookiesync-release-main
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
@@ -93,21 +93,19 @@ jobs:
           VERSION: ${{ steps.package.outputs.version }}
         run: |
           set -euo pipefail
-          TAG="webstore-v${VERSION}"
+          TAG="v${VERSION}"
           cat > release-notes.md <<EOF
-          ### Chrome 应用商店专用上传包（v${VERSION}）
+          ### CookieSync v${VERSION}（Chrome Web Store 合规包）
 
-          1. 下载下方 **\`CookieSync-webstore-${VERSION}.zip\`**（已移除 \`manifest.json\` 中的 \`key\` 字段，全部文件均为纯 ASCII 路径，可直接上传至 Chrome Web Store 开发者控制台）。
+          1. 下载下方 **\`CookieSync-webstore-${VERSION}.zip\`**（已移除 \`manifest.json\` 中的 \`key\` 字段、无 \`eval()\`、纯 ASCII 路径，可直接上传至 Chrome Web Store / Edge Add-ons 开发者控制台，也可解压后本地加载）。
           2. 登录 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) → 选择 CookieSync → **软件包（Package）** → 上传新软件包。
           3. 审核表单（隐私权政策、单一用途说明、权限理由）可参考仓库内 \`docs/CHROME_WEBSTORE.md\`。
-
-          > 注意：本地开发者模式侧载请继续使用 \`main\` 分支发布的 \`CookieSync-chrome-${VERSION}.zip\`。
 
           <details>
           <summary>校验与构建信息</summary>
 
           - 完整性校验：可配合附件 \`SHA256SUMS.txt\` 核对 ZIP 哈希。
-          - 分支：\`webstore\`
+          - 分支：\`main\`
           - 源码提交：\`${GITHUB_SHA}\`
           - 构建记录：https://github.com/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}
 
@@ -115,7 +113,7 @@ jobs:
           EOF
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --target "$GITHUB_SHA" --draft \
-              --title "CookieSync Chrome Web Store v${VERSION}" --notes-file release-notes.md
+              --title "CookieSync v${VERSION}" --notes-file release-notes.md
           fi
           gh release upload "$TAG" "release/CookieSync-webstore-${VERSION}.zip" release/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --draft=false --notes-file release-notes.md

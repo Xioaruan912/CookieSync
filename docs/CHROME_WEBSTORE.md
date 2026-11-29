@@ -1,9 +1,9 @@
-# Chrome Web Store 上架与发布指南（`webstore` 分支）
+# Chrome Web Store 上架与发布指南（`main` 分支）
 
-本分支（`webstore`）专用于保存和自动构建 **Chrome 应用商店（Chrome Web Store）** 的可上传安装包：
+本分支（`main`）为 CookieSync 唯一扩展主分支，专用于自动构建 **Chrome 应用商店（Chrome Web Store）** 合规安装包：
 
 - `chrome-extension/manifest.js` 默认开启 Web Store 模式（**不写入 `key` 字段**）。
-- 推送到 `webstore` 分支后，GitHub Actions 会自动运行全量校验，确保 ZIP 不含 `key` 字段且所有文件路径均为 ASCII，并自动发布到 GitHub Release **`webstore-v<version>`**（附件 `CookieSync-webstore-<version>.zip`）。
+- 推送到 `main` 分支后，GitHub Actions 会自动运行全量校验，确保 ZIP 不含 `key` 字段、无 `eval()` 且所有文件路径均为 ASCII，并自动发布到 GitHub Release **`v<version>`**（附件 `CookieSync-webstore-<version>.zip`）。
 
 ---
 
@@ -41,7 +41,7 @@ Syncs user-selected website login sessions (Cookies, LocalStorage, and IndexedDB
 | `alarms` / `idle` | Schedule periodic background sync checks and detect 90-second user inactivity for single-active-device handover. |
 | `sidePanel` / `contextMenus` | Provide the Cookie inspection side panel and right-click menu to add the current site to sync. |
 
-> Note: Off-store GitHub update checks, `downloads` permission, `web_accessible_resources`, and `manifest.key` are completely removed on the `webstore` branch. All extension bundles are also verified to contain zero `eval()` or `new Function()` calls.
+> Note: Off-store GitHub update checks, `downloads` permission, `activeTab`, global `content_scripts`, `web_accessible_resources`, and `manifest.key` are completely removed on `main`. All extension bundles are also verified to contain zero `eval()` or `new Function()` calls.
 
 ### 4. 远程代码（Remote code）
 
