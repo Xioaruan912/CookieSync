@@ -2,10 +2,10 @@ name: Build and release Chrome Web Store package
 
 on:
   push:
-    branches: [chrome]
-    tags: ['chrome-v*']
+    branches: [webstore]
+    tags: ['webstore-v*']
   pull_request:
-    branches: [chrome]
+    branches: [webstore]
   workflow_dispatch:
 
 permissions:
@@ -38,12 +38,12 @@ jobs:
 
   release:
     needs: build
-    if: (github.ref == 'refs/heads/chrome' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/chrome-v') || github.event_name == 'workflow_dispatch'
+    if: (github.ref == 'refs/heads/webstore' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/webstore-v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: cookiesync-release-chrome
+      group: cookiesync-release-webstore
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
@@ -93,7 +93,7 @@ jobs:
           VERSION: ${{ steps.package.outputs.version }}
         run: |
           set -euo pipefail
-          TAG="chrome-v${VERSION}"
+          TAG="webstore-v${VERSION}"
           cat > release-notes.md <<EOF
           ### Chrome 应用商店专用上传包（v${VERSION}）
 
@@ -107,7 +107,7 @@ jobs:
           <summary>校验与构建信息</summary>
 
           - 完整性校验：可配合附件 \`SHA256SUMS.txt\` 核对 ZIP 哈希。
-          - 分支：\`chrome\`
+          - 分支：\`webstore\`
           - 源码提交：\`${GITHUB_SHA}\`
           - 构建记录：https://github.com/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}
 
