@@ -322,6 +322,36 @@ function setSingleCookie(detail: chrome.cookies.SetDetails): Promise<chrome.cook
   });
 }
 
+const deferredReloadTabs = new Set<number>();
+let deferredReloadListenerBound = false;
+
+function ensureDeferredReloadListener() {
+  if (deferredReloadListenerBound) return;
+  deferredReloadListenerBound = true;
+  chrome.tabs?.onUpdated?.addListener((tabId, changeInfo) => {
+    if (changeInfo.audible === false && deferredReloadTabs.has(tabId)) {
+      deferredReloadTabs.delete(tabId);
+      chrome.tabs.reload(tabId).catch?.(() => {});
+    }
+  });
+  chrome.tabs?.onActivated?.addListener(({ tabId }) => {
+    if (!deferredReloadTabs.has(tabId)) return;
+    void chrome.tabs
+      .get(tabId)
+      .then(tab => {
+        if (!tab || tab.audible) return;
+        deferredReloadTabs.delete(tabId);
+        void chrome.tabs.reload(tabId);
+      })
+      .catch(() => {
+        deferredReloadTabs.delete(tabId);
+      });
+  });
+  chrome.tabs?.onRemoved?.addListener(tabId => {
+    deferredReloadTabs.delete(tabId);
+  });
+}
+
 async function refreshAffectedTabs(host: string, reloadMode: ReloadMode, cookiesChanged: boolean, changedTabIds: number[]) {
   if (!reloadMode) return;
   const changed = new Set(changedTabIds);
@@ -337,6 +367,12 @@ async function refreshAffectedTabs(host: string, reloadMode: ReloadMode, cookies
       }
     }
     if (!shouldAffect) continue;
+    if (reloadMode === 'smart' && tab.audible) {
+      // Never interrupt an active video/audio tab during background takeover; reload lazily once quiet.
+      ensureDeferredReloadListener();
+      deferredReloadTabs.add(tab.id);
+      continue;
+    }
     if (reloadMode === 'smart' && !tab.active && typeof chrome.tabs.discard === 'function') {
       // Discarding inactive tabs reloads them lazily with fresh cookies when focused, zero jank.
       await chrome.tabs.discard(tab.id).catch(() => {
