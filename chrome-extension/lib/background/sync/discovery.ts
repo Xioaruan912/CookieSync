@@ -9,7 +9,7 @@ import { cookieStorage } from '@sync-your-cookie/storage/lib/cookieStorage';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { readSiteRules } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
-import { indexedDbFor, readPageStorage, sessionStorageFor } from './pageBridge';
+import { indexedDbFor, injectBridgeIfAllowed, readPageStorage, sessionStorageFor } from './pageBridge';
 
 export async function discoverVisitedSite(
   rawUrl: string,
@@ -69,6 +69,9 @@ export async function discoverOpenSites(): Promise<void> {
   const seen = new Set<string>();
   for (const tab of tabs) {
     if (!tab.url || tab.incognito) continue;
+    if (tab.id && !tab.discarded) {
+      void injectBridgeIfAllowed(tab.id, tab.url);
+    }
     let page: URL;
     try {
       page = new URL(tab.url);

@@ -6,8 +6,10 @@ import {
   type PendingSyncJob,
   type StorageSnapshot,
 } from '@sync-your-cookie/shared';
+import { isSiteAllowed } from '@sync-your-cookie/storage/lib/commonSites';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
+import { readSiteRules } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
 
 type ILocalStorageItem = PendingSyncJob['localStorageItems'][number];
 
@@ -46,20 +48,48 @@ export function readObserved(
   };
 }
 
-async function ensureTabBridge(tabId: number): Promise<boolean> {
+const injectingTabs = new Map<number, Promise<boolean>>();
+
+export async function ensureTabBridge(tabId: number): Promise<boolean> {
+  const inFlight = injectingTabs.get(tabId);
+  if (inFlight) return inFlight;
   const scripting = (chrome as unknown as {
     scripting?: {
       executeScript?: (details: { target: { tabId: number }; files: string[] }) => Promise<unknown>;
     };
   }).scripting;
   if (typeof scripting?.executeScript !== 'function') return false;
+  const task = (async () => {
+    try {
+      await scripting.executeScript!({ target: { tabId }, files: ['content/index.iife.js'] });
+      await new Promise(resolve => setTimeout(resolve, 120));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      injectingTabs.delete(tabId);
+    }
+  })();
+  injectingTabs.set(tabId, task);
+  return task;
+}
+
+/**
+ * Injects the content bridge on demand ONLY for HTTP(S) tabs whose hostname
+ * matches the bundled allowlist or user overrides — zero injection on unlisted sites.
+ */
+export async function injectBridgeIfAllowed(tabId: number, rawUrl?: string): Promise<boolean> {
+  if (!rawUrl || !rawUrl.startsWith('http')) return false;
+  let page: URL;
   try {
-    await scripting.executeScript({ target: { tabId }, files: ['content/index.iife.js'] });
-    await new Promise(resolve => setTimeout(resolve, 120));
-    return true;
+    page = new URL(rawUrl);
   } catch {
     return false;
   }
+  if (!['http:', 'https:'].includes(page.protocol)) return false;
+  const rules = await readSiteRules();
+  if (!isSiteAllowed(page.hostname, rules)) return false;
+  return ensureTabBridge(tabId);
 }
 
 /**

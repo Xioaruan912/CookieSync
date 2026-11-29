@@ -21,6 +21,15 @@ export interface AutoSyncStatus {
   localDeviceId?: string;
   /** Friendly display name of this computer. */
   localDeviceName?: string;
+  /** Local browser/OS family string (e.g. "Chrome · Windows"). */
+  localUaFamily?: string;
+  /** Timestamp when the current active desktop lease was claimed or refreshed. */
+  activeLeaseAt?: number;
+  /** Most recently observed peer desktop device for the topology graph. */
+  lastPeerDeviceId?: string;
+  lastPeerDeviceName?: string;
+  lastPeerUaFamily?: string;
+  lastPeerSeenAt?: number;
   /** Last timestamp when this computer automatically took over from another computer. */
   lastTakeoverAt?: number;
   /** Sites whose incomplete/logged-out local snapshot was blocked from overwriting healthy cloud data. */

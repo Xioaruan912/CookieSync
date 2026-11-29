@@ -1,12 +1,13 @@
 import { useGSAP } from '@gsap/react';
-import { RuntimeMessageType, useLocale, useStorageSuspense } from '@sync-your-cookie/shared';
+import { RuntimeMessageType, useLocale, useStorageSuspense, type OverviewRow } from '@sync-your-cookie/shared';
 import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncStatusStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { Button, Input } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { Pencil, RefreshCw, Smartphone } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { DeviceTopologyGraph } from './DeviceTopologyGraph';
 import { OverviewDialog } from './OverviewDialog';
 
 gsap.registerPlugin(useGSAP);
@@ -17,10 +18,11 @@ interface Props {
   connected: boolean;
   operation?: TransferDirection;
   busy: boolean;
+  sites: OverviewRow[];
   onSync: () => Promise<void>;
 }
 
-export function DeviceStatus({ connected, operation, busy, onSync }: Props) {
+export function DeviceStatus({ connected, operation, busy, sites, onSync }: Props) {
   const hero = useRef<HTMLElement>(null);
   const status = useStorageSuspense(autoSyncStatusStorage);
   const settings = useStorageSuspense(settingsStorage);
@@ -36,11 +38,6 @@ export function DeviceStatus({ connected, operation, busy, onSync }: Props) {
   const takingOver = starting || status.deviceRole === 'taking-over' || status.phase === 'taking-over';
   const peer =
     connected && status.activeDeviceId && status.activeDeviceId !== status.localDeviceId ? status.activeDeviceName : '';
-  const mobileActive =
-    connected &&
-    !!status.activeMobileDeviceName &&
-    (!status.activeMobileLeaseAt || Date.now() - status.activeMobileLeaseAt < 24 * 60 * 60 * 1000);
-  const mobileName = mobileActive ? status.activeMobileDeviceName : '';
 
   const flow = !connected
     ? undefined
@@ -128,102 +125,78 @@ export function DeviceStatus({ connected, operation, busy, onSync }: Props) {
   };
 
   return (
-    <header
-      ref={hero}
-      className="overview-hero"
-      aria-label="双机连接"
-      data-flow={flow}
-      data-connected={connected}
-      data-peer={!!peer}>
-      <div className="ov-title-block">
-        <div className="ov-title-mask">
-          <h1 id="settings-title" className="ov-display-title">
-            Overview
-          </h1>
-        </div>
-        <div className="overview-hero-status" aria-live="polite">
-          <span
-            className="overview-status-dot"
-            data-tone={connected ? (status.error ? 'warn' : flow ? 'uploading' : 'live') : 'muted'}
-            aria-hidden="true"
-          />
-          <span>
-            {roleText}
-            {connected ? ` · ${lastSyncText}` : ''}
-          </span>
-          {mobileName ? (
+    <>
+      <header
+        ref={hero}
+        className="overview-hero"
+        aria-label="双机连接"
+        data-flow={flow}
+        data-connected={connected}
+        data-peer={!!peer}>
+        <div className="ov-title-block">
+          <div className="ov-title-mask">
+            <h1 id="settings-title" className="ov-display-title">
+              Overview
+            </h1>
+          </div>
+          <div className="overview-hero-status" aria-live="polite">
             <span
-              className="ml-2 inline-flex items-center gap-1 rounded-full border border-[var(--sbo-line)] px-2.5 py-0.5 text-[11.5px] text-[var(--sbo-ink)]"
-              title={t('手机端独立槽位在线，与主机并行同步互不干扰', 'Mobile slot online in parallel with desktop')}>
-              <Smartphone size={11} aria-hidden="true" />
-              <span>{mobileName}</span>
-              <span className="text-[var(--sbo-ok)]">{t('在线', 'Online')}</span>
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="ov-continuity-right">
-        <div className="overview-topology">
-          <button
-            type="button"
-            className="ov-device-btn"
-            onClick={() => setDraft(localName)}
-            aria-label={t(`修改设备名，当前为 ${localName}`, `Rename device, currently ${localName}`)}>
-            <span>{localName}</span>
-            <Pencil size={12} aria-hidden="true" />
-          </button>
-          <span className="ov-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="ov-cloud-label">WebDAV</span>
-          <span className="ov-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="ov-peer-label" data-emphasis={!!peer || undefined} title={peer || undefined}>
-            {peer || t('另一台设备', 'Peer device')}
-          </span>
-        </div>
-
-        {connected ? (
-          <Button
-            className="overview-takeover"
-            onClick={() => void takeOver()}
-            disabled={takingOver || busy}>
-            <RefreshCw size={14} className={takingOver ? 'overview-spinner' : undefined} aria-hidden="true" />
-            {t('接班同步', 'Take Over & Sync')}
-          </Button>
-        ) : (
-          <Button className="overview-takeover" asChild>
-            <a href="#connection">{t('配置 WebDAV', 'Set up WebDAV')}</a>
-          </Button>
-        )}
-      </div>
-
-      {draft !== undefined ? (
-        <OverviewDialog title={t('修改设备名', 'Rename Device')} onClose={() => setDraft(undefined)}>
-          <form
-            className="overview-rename-form"
-            onSubmit={event => {
-              event.preventDefault();
-              void rename();
-            }}>
-            <Input
-              aria-label={t('本机名称', 'Device name')}
-              data-initial-focus
-              value={draft}
-              onChange={event => setDraft(event.target.value)}
+              className="overview-status-dot"
+              data-tone={connected ? (status.error ? 'warn' : flow ? 'uploading' : 'live') : 'muted'}
+              aria-hidden="true"
             />
-            <Button type="submit" className="ov-btn-primary" disabled={saving || !draft.trim()}>
-              {saving ? t('保存中…', 'Saving…') : t('保存', 'Save')}
+            <span>
+              {roleText}
+              {connected ? ` · ${lastSyncText}` : ''}
+              {status.note ? ` · ${status.note}` : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="ov-continuity-right">
+          {connected ? (
+            <Button
+              className="overview-takeover"
+              onClick={() => void takeOver()}
+              disabled={takingOver || busy}>
+              <RefreshCw size={14} className={takingOver ? 'overview-spinner' : undefined} aria-hidden="true" />
+              {t('接班同步', 'Take Over & Sync')}
             </Button>
-          </form>
-        </OverviewDialog>
-      ) : null}
-    </header>
+          ) : (
+            <Button className="overview-takeover" asChild>
+              <a href="#connection">{t('配置 WebDAV', 'Set up WebDAV')}</a>
+            </Button>
+          )}
+        </div>
+
+        {draft !== undefined ? (
+          <OverviewDialog title={t('修改设备名', 'Rename Device')} onClose={() => setDraft(undefined)}>
+            <form
+              className="overview-rename-form"
+              onSubmit={event => {
+                event.preventDefault();
+                void rename();
+              }}>
+              <Input
+                aria-label={t('本机名称', 'Device name')}
+                data-initial-focus
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
+              />
+              <Button type="submit" className="ov-btn-primary" disabled={saving || !draft.trim()}>
+                {saving ? t('保存中…', 'Saving…') : t('保存', 'Save')}
+              </Button>
+            </form>
+          </OverviewDialog>
+        ) : null}
+      </header>
+
+      <DeviceTopologyGraph
+        connected={connected}
+        operation={operation}
+        sites={sites}
+        onRenameLocal={() => setDraft(localName)}
+      />
+    </>
   );
 }

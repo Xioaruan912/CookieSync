@@ -33,7 +33,13 @@ import { registerContentHandler, registerExtensionHandler } from './router';
 import { pullAllFromCloud, pushAllToCloud, type PullAllSummary } from './sync/batch';
 import { captureAutomaticSync, clearDestinationJobs, getJobs, waitCapture } from './sync/capture';
 import { discoverVisitedSite } from './sync/discovery';
-import { indexedDbFor, readObserved, readPageStorage, sessionStorageFor } from './sync/pageBridge';
+import {
+  indexedDbFor,
+  injectBridgeIfAllowed,
+  readObserved,
+  readPageStorage,
+  sessionStorageFor,
+} from './sync/pageBridge';
 import { flushAutomaticSync, restoreAtStartup, syncErrorMessage, waitReconcile } from './sync/reconciler';
 import { recheckStorageLimits } from './sync/storageLimits';
 
@@ -145,6 +151,12 @@ export function initAutomaticSync() {
 
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name === alarmName) void restoreAtStartup(true);
+  });
+  chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+    if (tab.incognito || !tab.url?.startsWith('http')) return;
+    if (changeInfo.status === 'complete' || changeInfo.url) {
+      void injectBridgeIfAllowed(tabId, tab.url);
+    }
   });
   chrome.runtime.onStartup.addListener(() => {
     void startAutomaticSession();

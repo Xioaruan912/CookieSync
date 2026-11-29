@@ -83,18 +83,18 @@ html:has(.titanium-shell[data-section='overview']) {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: clamp(18px, 2.4vh, 26px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: clamp(12px, 1.8vh, 20px);
 }
 
-/* Top Bar: Monumental Overview Wordmark + Minimalist Dual-PC Strip */
+/* Top Bar: Monumental Overview Wordmark + Action Pill */
 .overview-hero {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px 32px;
-  padding-bottom: clamp(16px, 2.2vh, 22px);
+  gap: 14px 28px;
+  padding-bottom: clamp(12px, 1.6vh, 16px);
   border-bottom: 1px solid var(--sbo-line);
 }
 
@@ -253,6 +253,270 @@ html:has(.titanium-shell[data-section='overview']) {
   color: var(--sbo-accent-fg) !important;
   font-size: 13.5px !important;
   font-weight: 450 !important;
+}
+
+/* =========================================================================
+   DEVICE RELATIONSHIP TOPOLOGY GRAPH (Local PC <-> WebDAV <-> Peer & Mobile)
+   ========================================================================= */
+.ov-topo-graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1.05fr) 74px minmax(0, 1.15fr);
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--sbo-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--sbo-ink) 1.5%, var(--sbo-bg));
+}
+
+.ov-topo-node {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--sbo-line);
+  background: var(--sbo-bg);
+  color: var(--sbo-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease-apple),
+    background-color 160ms var(--ease-apple);
+}
+
+.ov-topo-local[data-role='active'] {
+  border-color: color-mix(in srgb, var(--sbo-ok) 45%, var(--sbo-line));
+}
+
+.ov-topo-hub[data-connected='true'] {
+  border-color: color-mix(in srgb, var(--sbo-accent) 45%, var(--sbo-line));
+}
+
+.ov-topo-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ov-topo-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sbo-ink) 5%, transparent);
+  color: var(--sbo-ink);
+  flex: none;
+}
+
+.ov-topo-name {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ov-topo-edit {
+  color: var(--sbo-faint);
+  flex: none;
+}
+
+.ov-topo-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  background: color-mix(in srgb, var(--sbo-ink) 6%, transparent);
+  color: var(--sbo-muted);
+}
+
+.ov-topo-badge[data-tone='ok'] {
+  background: color-mix(in srgb, var(--sbo-ok) 14%, transparent);
+  color: var(--sbo-ok);
+}
+
+.ov-topo-badge[data-tone='accent'] {
+  background: color-mix(in srgb, var(--sbo-accent) 14%, transparent);
+  color: var(--sbo-accent);
+}
+
+.ov-topo-meta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 11.5px;
+  color: var(--sbo-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-topo-health-ok {
+  color: var(--sbo-ok);
+}
+
+.ov-topo-health-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--sbo-err);
+  font-weight: 500;
+}
+
+/* SVG Connectors */
+.ov-topo-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+}
+
+.ov-topo-link-branch {
+  height: 66px;
+}
+
+.ov-topo-link svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ov-topo-path-base {
+  fill: none;
+  stroke: var(--sbo-line);
+  stroke-width: 1.5;
+}
+
+.ov-topo-path-flow,
+.ov-topo-path-peer,
+.ov-topo-path-mobile {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 4 7;
+}
+
+.ov-topo-graph[data-connected='true'][data-local-active='true'] .ov-topo-path-flow {
+  stroke: var(--sbo-accent);
+  opacity: 0.7;
+  animation: ov-dash-right 2.2s linear infinite;
+}
+
+.ov-topo-graph[data-connected='true'] .ov-topo-path-flow[data-dir='right'] {
+  stroke: var(--sbo-accent);
+  opacity: 1;
+  animation: ov-dash-right 0.85s linear infinite;
+}
+
+.ov-topo-graph[data-connected='true'] .ov-topo-path-flow[data-dir='left'] {
+  stroke: var(--sbo-ok);
+  opacity: 1;
+  animation: ov-dash-left 0.85s linear infinite;
+}
+
+.ov-topo-path-peer[data-active='true'] {
+  stroke: var(--sbo-accent);
+  opacity: 0.85;
+  animation: ov-dash-left 1.8s linear infinite;
+}
+
+.ov-topo-path-mobile[data-active='true'] {
+  stroke: var(--sbo-ok);
+  opacity: 0.8;
+  animation: ov-dash-right 2.4s linear infinite;
+}
+
+.ov-topo-link-tag {
+  position: absolute;
+  bottom: -2px;
+  font-size: 10px;
+  color: var(--sbo-faint);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* Right Column: Peer PC + Mobile Slot Stack */
+.ov-topo-peers {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ov-topo-peer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--sbo-line);
+  background: var(--sbo-bg);
+}
+
+.ov-topo-peer-row[data-empty='true'] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.ov-topo-peer-row[data-active='true'] {
+  border-color: color-mix(in srgb, var(--sbo-ok) 45%, var(--sbo-line));
+}
+
+.ov-topo-peer-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ov-topo-peer-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ov-topo-peer-line strong {
+  font-size: 12.5px;
+  font-weight: 480;
+  color: var(--sbo-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-topo-sub {
+  font-size: 11px;
+  color: var(--sbo-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes ov-dash-right {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+@keyframes ov-dash-left {
+  to {
+    stroke-dashoffset: 22;
+  }
 }
 
 /* =========================================================================
@@ -424,6 +688,13 @@ html:has(.titanium-shell[data-section='overview']) {
   opacity: 1;
 }
 
+.overview-site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .overview-site-button strong {
   font-size: 15px;
   font-weight: 430;
@@ -431,6 +702,33 @@ html:has(.titanium-shell[data-section='overview']) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.overview-health-pill {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 480;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-health-pill[data-state='ok'] {
+  background: color-mix(in srgb, var(--sbo-ok) 12%, transparent);
+  color: var(--sbo-ok);
+}
+
+.overview-health-pill[data-state='invalid'] {
+  background: color-mix(in srgb, var(--sbo-err) 12%, transparent);
+  color: var(--sbo-err);
+}
+
+.ov-btn-repair {
+  border-color: color-mix(in srgb, var(--sbo-err) 45%, var(--sbo-line)) !important;
+  color: var(--sbo-err) !important;
 }
 
 .overview-site-state {
@@ -703,6 +1001,9 @@ html:has(.titanium-shell[data-section='overview']) {
   .ov-device-btn:hover {
     border-bottom-color: var(--sbo-line-strong);
   }
+  .ov-topo-node:hover {
+    border-color: var(--sbo-line-strong);
+  }
   .ov-text-btn:hover:enabled {
     color: var(--sbo-ink);
   }
@@ -749,6 +1050,13 @@ html:has(.titanium-shell[data-section='overview']) {
   .overview-desk {
     grid-template-columns: minmax(0, 1fr);
   }
+  .ov-topo-graph {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ov-topo-link {
+    display: none;
+  }
   .overview-list-card {
     padding-right: 0;
   }
@@ -769,6 +1077,9 @@ html:has(.titanium-shell[data-section='overview']) {
 @media (prefers-reduced-motion: reduce) {
   .overview-status-dot[data-tone='uploading'],
   .overview-hero[data-flow] .ov-dots i,
+  .ov-topo-path-flow,
+  .ov-topo-path-peer,
+  .ov-topo-path-mobile,
   .overview-spinner {
     animation: none !important;
   }
