@@ -30,6 +30,30 @@ export type Jobs = Record<string, PendingSyncJob>;
 const SESSION_THROTTLE_MS = 10 * 60000;
 const FAST_UPLOAD_MS = 1000;
 const NORMAL_UPLOAD_MS = 4000;
+const AUTH_COOKIE_RE =
+  /(?:^|[_-])(session|sess|token|auth|jwt|sid|uid|login|sso|user|bduss|stoken|access|refresh)(?:$|[_-])/i;
+
+function hasFreshAuthCookie(
+  current: { name?: string | null; value?: string | null; httpOnly?: boolean | null }[] | null | undefined,
+  previous: { name?: string | null; value?: string | null }[] | null | undefined,
+): boolean {
+  if (!current?.length) return false;
+  const prevByName = new Map<string, Set<string>>();
+  for (const cookie of previous || []) {
+    if (!cookie.name) continue;
+    let set = prevByName.get(cookie.name);
+    if (!set) {
+      set = new Set();
+      prevByName.set(cookie.name, set);
+    }
+    set.add(cookie.value || '');
+  }
+  return current.some(cookie => {
+    if (!cookie.name || !cookie.value) return false;
+    if (!cookie.httpOnly && !AUTH_COOKIE_RE.test(cookie.name)) return false;
+    return !prevByName.get(cookie.name)?.has(cookie.value);
+  });
+}
 
 const captures = new Map<string, Promise<void>>();
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -253,6 +277,7 @@ async function captureNow(host: string, observed: StorageSnapshot | undefined, s
     urgent ||
     isFastSyncSite(host) ||
     !previous?.cookies?.length ||
+    hasFreshAuthCookie(collected.cookies, previous?.cookies) ||
     (!!profile &&
       missingLoginKeys(profile, collected.cookies).length === 0 &&
       missingLoginKeys(profile, previous?.cookies).length > 0);

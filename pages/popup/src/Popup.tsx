@@ -51,6 +51,8 @@ const Popup = () => {
   const [action, setAction] = useState<'push' | 'pull'>();
   const [takingOver, setTakingOver] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [verifyingHealth, setVerifyingHealth] = useState(false);
+  const autoVerifiedDomainRef = useRef<string>();
   const { domain, setDomain, handlePush, handlePull, pushing, pulling, domainItemStatus, domainItemConfig } =
     useDomainConfig();
 
@@ -80,20 +82,51 @@ const Popup = () => {
   const listed = !!domain && !!policy && isSiteAllowed(domain, policy);
   const healthProfile = domain ? siteProfileFor(domain) : undefined;
   const healthEntry = healthProfile ? health[healthProfile.domain] : undefined;
+  const verifyCurrentHealth = async (targetDomain: string, silent = false) => {
+    if (verifyingHealth) return;
+    setVerifyingHealth(true);
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: RuntimeMessageType.CheckSiteHealth,
+        domain: targetDomain,
+      });
+      if (!response?.isOk && !silent) throw new Error();
+    } catch {
+      if (!silent) toast.error(t('验证未完成，请稍后重试', 'Verification failed, please retry'));
+    } finally {
+      setVerifyingHealth(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!healthProfile) return;
+    if (autoVerifiedDomainRef.current === healthProfile.domain) return;
+    autoVerifiedDomainRef.current = healthProfile.domain;
+    const stale = !healthEntry?.checkedAt || Date.now() - healthEntry.checkedAt > 2 * 60 * 1000;
+    if (stale) {
+      void verifyCurrentHealth(healthProfile.domain, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [healthProfile?.domain]);
+
   const healthText = healthProfile
-    ? healthProfile.healthCheck
-      ? healthEntry?.state === 'ok'
-        ? t('登录有效', 'Session Valid')
-        : healthEntry?.state === 'invalid'
-          ? t('登录已失效', 'Session Expired')
-          : healthEntry?.state === 'unknown'
-            ? t('验证未完成', 'Check Incomplete')
-            : t('尚未验证', 'Not Verified')
-      : healthEntry?.loginKeysMissing
-        ? t('缺少登录凭证', 'Missing Cookies')
-        : healthEntry
-          ? t('登录要素齐全', 'Cookies OK')
-          : t('未检查', 'Unchecked')
+    ? verifyingHealth
+      ? t('正在验证…', 'Verifying…')
+      : healthProfile.healthCheck
+        ? healthEntry?.state === 'ok'
+          ? healthEntry.userName
+            ? t(`登录有效（${healthEntry.userName}）`, `Valid (${healthEntry.userName})`)
+            : t('登录有效', 'Session Valid')
+          : healthEntry?.state === 'invalid'
+            ? t('登录已失效', 'Session Expired')
+            : healthEntry?.state === 'unknown'
+              ? t('验证未完成', 'Check Incomplete')
+              : t('尚未验证', 'Not Verified')
+        : healthEntry?.loginKeysMissing
+          ? t('缺少登录凭证', 'Missing Cookies')
+          : healthEntry?.checkedAt
+            ? t('登录要素齐全', 'Cookies OK')
+            : t('未检查', 'Unchecked')
     : '';
   const healthBad = healthEntry?.state === 'invalid' || healthEntry?.loginKeysMissing === true;
   const background = settings.backgroundSync !== false;
@@ -409,19 +442,38 @@ const Popup = () => {
       ) : null}
 
       {healthProfile ? (
-        <button
-          type="button"
-          className="cc-link-row"
-          data-state={healthBad ? 'warn' : healthEntry?.state}
-          onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })}>
-          <span className="flex items-center gap-2">
-            {healthBad ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}
-            <span>
+        <div className="cc-link-row" data-state={healthBad ? 'warn' : healthEntry?.state}>
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })}>
+            {healthBad ? <ShieldAlert size={14} className="shrink-0" /> : <ShieldCheck size={14} className="shrink-0" />}
+            <span className="truncate">
               {healthProfile.domain} · {healthText}
             </span>
+          </button>
+          <span className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--sbo-line)] px-2 py-0.5 text-[11px] hover:border-[var(--sbo-ink)] disabled:opacity-50"
+              disabled={verifyingHealth}
+              title={t('立即验证当前站点登录状态', 'Verify session now')}
+              onClick={() => void verifyCurrentHealth(healthProfile.domain)}>
+              <RefreshCw size={11} className={verifyingHealth ? 'animate-spin' : undefined} aria-hidden="true" />
+              <span>{t('验证', 'Check')}</span>
+            </button>
+            {healthBad && (healthProfile.qrLogin || healthProfile.loginPageUrl) ? (
+              <button
+                type="button"
+                className="font-semibold"
+                onClick={() =>
+                  void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })
+                }>
+                {t('去修复 →', 'Fix →')}
+              </button>
+            ) : null}
           </span>
-          {healthBad && healthProfile.qrLogin ? <strong>{t('去修复 →', 'Fix →')}</strong> : null}
-        </button>
+        </div>
       ) : null}
 
       <footer className="cc-footer">
