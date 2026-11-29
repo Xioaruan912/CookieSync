@@ -14,7 +14,7 @@ import { Button, Label, Switch } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
 import { Loader2, QrCode, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 gsap.registerPlugin(useGSAP);
@@ -27,11 +27,25 @@ type QrStage =
   | { stage: 'success' }
   | { stage: 'failed'; error: string };
 
-const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry) => {
+const AUTO_CHECK_STALE_MS = 2 * 60 * 1000;
+
+type DotState = 'ok' | 'invalid' | 'unknown' | 'checking' | undefined;
+
+const resolveDotState = (profile: SiteProfile, entry?: SiteHealthEntry, isChecking?: boolean): DotState => {
+  if (isChecking) return 'checking';
+  if (!entry?.checkedAt) return undefined;
+  if (profile.healthCheck) return entry.state;
+  return entry.loginKeysMissing ? 'invalid' : 'ok';
+};
+
+const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry, isChecking?: boolean) => {
+  if (isChecking) {
+    return isEn ? 'Verifying session…' : '正在验证登录状态…';
+  }
   if (!profile.healthCheck) {
     if (entry?.loginKeysMissing) return isEn ? 'Missing Core Cookies' : '缺少核心凭证';
     if (entry?.checkedAt) return isEn ? 'Local Cookies Complete' : '本机凭证齐全';
-    return isEn ? 'Anti-Kick Shield Ready' : '防踢护盾已就绪';
+    return isEn ? 'Not Verified Yet' : '尚未验证';
   }
   return entry?.state === 'ok'
     ? isEn
@@ -56,17 +70,24 @@ export function SiteHealthSettings() {
   const slideDir = useRef(0);
   const health = useStorageSuspense(siteHealthStorage);
   const settings = useStorageSuspense(settingsStorage);
-  const [busyDomain, setBusyDomain] = useState<string>();
+  const [checkingDomains, setCheckingDomains] = useState<Set<string>>(() => new Set());
   const [qrProfile, setQrProfile] = useState<SiteProfile>();
   const [qrStage, setQrStage] = useState<QrStage>({ stage: 'idle' });
   const [profileIndex, setProfileIndex] = useState(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>();
+  const autoCheckedRef = useRef(false);
 
-  const trackedProfiles = siteProfiles.filter(
-    profile => profile.healthCheck || profile.qrLogin || profile.singleSession || profile.loginPageUrl,
+  const trackedProfiles = useMemo(
+    () =>
+      siteProfiles.filter(
+        profile => profile.healthCheck || profile.qrLogin || profile.singleSession || profile.loginPageUrl,
+      ),
+    [],
   );
   const activeProfile = trackedProfiles[profileIndex] || trackedProfiles[0];
   const entry = activeProfile ? health[activeProfile.domain] : undefined;
+  const isCheckingAny = checkingDomains.size > 0;
+  const isActiveChecking = activeProfile ? checkingDomains.has(activeProfile.domain) : false;
 
   useEffect(
     () => () => {
@@ -74,6 +95,62 @@ export function SiteHealthSettings() {
     },
     [],
   );
+
+  const verifyDomains = useCallback(
+    async (domains: string[], options?: { silentError?: boolean }) => {
+      const targets = Array.from(new Set(domains.filter(Boolean)));
+      if (!targets.length) return;
+      setCheckingDomains(prev => {
+        const next = new Set(prev);
+        for (const domain of targets) next.add(domain);
+        return next;
+      });
+
+      let hadError = false;
+      await Promise.allSettled(
+        targets.map(async domain => {
+          try {
+            const response = await chrome.runtime.sendMessage({ type: 'CookieSyncCheckSiteHealth', domain });
+            if (!response?.isOk) hadError = true;
+          } catch {
+            hadError = true;
+          } finally {
+            setCheckingDomains(prev => {
+              if (!prev.has(domain)) return prev;
+              const next = new Set(prev);
+              next.delete(domain);
+              return next;
+            });
+          }
+        }),
+      );
+
+      if (hadError && !options?.silentError) {
+        toast.error(
+          t(
+            '验证未完成，后台任务未启动，请重新加载扩展后重试',
+            'Verification failed: background worker did not respond. Reload the extension and try again.',
+          ),
+        );
+      }
+    },
+    [t],
+  );
+
+  useEffect(() => {
+    if (autoCheckedRef.current) return;
+    autoCheckedRef.current = true;
+    const now = Date.now();
+    const staleDomains = trackedProfiles
+      .filter(profile => {
+        const current = health[profile.domain];
+        return !current?.checkedAt || now - current.checkedAt > AUTO_CHECK_STALE_MS;
+      })
+      .map(profile => profile.domain);
+    if (staleDomains.length > 0) {
+      void verifyDomains(staleDomains, { silentError: true });
+    }
+  }, [health, trackedProfiles, verifyDomains]);
 
   useGSAP(
     () => {
@@ -103,17 +180,23 @@ export function SiteHealthSettings() {
     { scope: rootRef, dependencies: [profileIndex], revertOnUpdate: true },
   );
 
-  const verify = async (domain: string) => {
-    setBusyDomain(domain);
-    try {
-      const response = await chrome.runtime.sendMessage({ type: 'CookieSyncCheckSiteHealth', domain });
-      if (!response?.isOk) throw new Error();
-    } catch {
-      toast.error('验证未完成，后台任务未启动，请重新加载扩展后重试');
-    } finally {
-      setBusyDomain(undefined);
+  const verify = (domain: string) => verifyDomains([domain]);
+  const verifyAll = () => verifyDomains(trackedProfiles.map(profile => profile.domain));
+
+  const summary = useMemo(() => {
+    let ok = 0;
+    let invalid = 0;
+    let unknown = 0;
+    for (const profile of trackedProfiles) {
+      const state = resolveDotState(profile, health[profile.domain], false);
+      if (state === 'ok') ok += 1;
+      else if (state === 'invalid') invalid += 1;
+      else if (state === 'unknown') unknown += 1;
     }
-  };
+    return { ok, invalid, unknown };
+  }, [health, trackedProfiles]);
+
+  const completedInBatch = trackedProfiles.length - checkingDomains.size;
 
   const applyQrCookies = async (profile: SiteProfile, cookies: Record<string, string>) => {
     for (const [name, value] of Object.entries(cookies)) {
@@ -192,22 +275,45 @@ export function SiteHealthSettings() {
         </div>
 
         <nav className="adapt-deck-nav" role="tablist" aria-label="已适配站点">
-          {trackedProfiles.map((profile, index) => (
-            <button
-              key={profile.domain}
-              type="button"
-              role="tab"
-              aria-selected={profileIndex === index}
-              className="adapt-deck-tab"
-              onClick={() => {
-                if (index === profileIndex) return;
-                slideDir.current = index > profileIndex ? 1 : -1;
-                setProfileIndex(index);
-              }}>
-              <em>{String(index + 1).padStart(2, '0')}</em>
-              <span>{profile.domain}</span>
-            </button>
-          ))}
+          {trackedProfiles.map((profile, index) => {
+            const tabEntry = health[profile.domain];
+            const isTabChecking = checkingDomains.has(profile.domain);
+            const tabDotState = resolveDotState(profile, tabEntry, isTabChecking);
+            const tabStatusLabel = stateText(profile, isEn, tabEntry, isTabChecking);
+            return (
+              <button
+                key={profile.domain}
+                type="button"
+                role="tab"
+                aria-selected={profileIndex === index}
+                title={`${profile.domain} · ${tabStatusLabel}${tabEntry?.userName ? ` (${tabEntry.userName})` : ''}`}
+                className="adapt-deck-tab"
+                onClick={() => {
+                  if (index === profileIndex) return;
+                  slideDir.current = index > profileIndex ? 1 : -1;
+                  setProfileIndex(index);
+                }}>
+                <span className="adapt-tab-dot" data-state={tabDotState} aria-hidden="true" />
+                <em>{String(index + 1).padStart(2, '0')}</em>
+                <span>{profile.domain}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="adapt-deck-refresh"
+            disabled={isCheckingAny}
+            onClick={() => void verifyAll()}>
+            <RefreshCw size={12} className={isCheckingAny ? 'animate-spin' : undefined} aria-hidden="true" />
+            <span>
+              {isCheckingAny
+                ? t(
+                    `验证中 ${completedInBatch}/${trackedProfiles.length}`,
+                    `Checking ${completedInBatch}/${trackedProfiles.length}`,
+                  )
+                : t('全部验证', 'Verify All')}
+            </span>
+          </button>
         </nav>
       </header>
 
@@ -219,19 +325,19 @@ export function SiteHealthSettings() {
                 <div className="adapt-status-line" role="status">
                   <span
                     className="adapt-dot"
-                    data-state={
-                      activeProfile.healthCheck
-                        ? entry?.state
-                        : entry?.loginKeysMissing
-                          ? 'invalid'
-                          : 'ok'
-                    }
+                    data-state={resolveDotState(activeProfile, entry, isActiveChecking)}
                     aria-hidden="true"
                   />
                   <span>
-                    {stateText(activeProfile, isEn, entry)}
-                    {entry?.userName ? (isEn ? ` (${entry.userName})` : `（${entry.userName}）`) : ''}
-                    {entry?.checkedAt ? ` · ${new Date(entry.checkedAt).toLocaleString(isEn ? 'en-US' : 'zh-CN')}` : ''}
+                    {stateText(activeProfile, isEn, entry, isActiveChecking)}
+                    {!isActiveChecking && entry?.userName
+                      ? isEn
+                        ? ` (${entry.userName})`
+                        : `（${entry.userName}）`
+                      : ''}
+                    {!isActiveChecking && entry?.checkedAt
+                      ? ` · ${new Date(entry.checkedAt).toLocaleString(isEn ? 'en-US' : 'zh-CN')}`
+                      : ''}
                   </span>
                 </div>
 
@@ -281,9 +387,9 @@ export function SiteHealthSettings() {
                   <Button
                     type="button"
                     className="adapt-btn-primary"
-                    disabled={busyDomain === activeProfile.domain}
+                    disabled={isActiveChecking}
                     onClick={() => void verify(activeProfile.domain)}>
-                    {busyDomain === activeProfile.domain ? (
+                    {isActiveChecking ? (
                       <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                     ) : (
                       <RefreshCw size={14} aria-hidden="true" />
@@ -381,8 +487,34 @@ export function SiteHealthSettings() {
       <footer className="adapt-bottom-rail">
         <span>
           {t(
-            '服务端风控或会话撤销属目标站行为，扩展负责状态透明与防双端互踢。',
-            'Server-side risk control belongs to each target site; CookieSync ensures transparent status and anti-kick protection.',
+            '进入页面自动验证全部站点；服务端风控或会话撤销属目标站行为，扩展负责状态透明与防双端互踢。',
+            'Auto-verifies all sites on open; server-side risk control belongs to each target site.',
+          )}
+        </span>
+        <span className="adapt-summary" role="status">
+          {isCheckingAny ? (
+            t(
+              `正在自动验证 (${completedInBatch}/${trackedProfiles.length})…`,
+              `Auto-verifying (${completedInBatch}/${trackedProfiles.length})…`,
+            )
+          ) : (
+            <>
+              {summary.ok > 0 ? (
+                <span className="adapt-summary-item" data-state="ok">
+                  {t(`${summary.ok} 有效`, `${summary.ok} valid`)}
+                </span>
+              ) : null}
+              {summary.invalid > 0 ? (
+                <span className="adapt-summary-item" data-state="invalid">
+                  {t(`${summary.invalid} 失效`, `${summary.invalid} expired`)}
+                </span>
+              ) : null}
+              {summary.unknown > 0 ? (
+                <span className="adapt-summary-item" data-state="unknown">
+                  {t(`${summary.unknown} 未完成`, `${summary.unknown} incomplete`)}
+                </span>
+              ) : null}
+            </>
           )}
         </span>
       </footer>

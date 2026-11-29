@@ -123,7 +123,7 @@ html:has(.titanium-shell[data-section='adaptations']) {
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding-inline: 13px;
+  padding-inline: 12px 13px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
@@ -136,6 +136,80 @@ html:has(.titanium-shell[data-section='adaptations']) {
     background-color 180ms var(--ease-apple),
     color 180ms var(--ease-apple),
     border-color 180ms var(--ease-apple);
+}
+
+.adapt-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sbo-faint);
+  flex: none;
+  transition:
+    background-color 180ms var(--ease-apple),
+    box-shadow 180ms var(--ease-apple),
+    opacity 180ms var(--ease-apple);
+}
+
+.adapt-tab-dot[data-state='ok'] {
+  background: var(--sbo-ok);
+}
+
+.adapt-tab-dot[data-state='invalid'] {
+  background: var(--sbo-err);
+}
+
+.adapt-tab-dot[data-state='unknown'] {
+  background: var(--sbo-warn);
+}
+
+.adapt-tab-dot[data-state='checking'] {
+  background: var(--sbo-accent);
+  animation: adapt-dot-pulse 1.1s ease-in-out infinite;
+}
+
+.adapt-deck-tab[aria-selected='true'] .adapt-tab-dot {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 88%);
+}
+
+.adapt-deck-tab[aria-selected='true'] .adapt-tab-dot[data-state='checking'] {
+  background: #ffffff;
+}
+
+.adapt-deck-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding-inline: 13px;
+  border-radius: 999px;
+  border: 1px solid var(--sbo-line);
+  background: transparent;
+  color: var(--sbo-ink);
+  font-size: 12.5px;
+  font-weight: 450;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 180ms var(--ease-apple),
+    background-color 180ms var(--ease-apple),
+    opacity 180ms var(--ease-apple);
+}
+
+.adapt-deck-refresh:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@keyframes adapt-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
 }
 
 .adapt-deck-tab em {
@@ -217,6 +291,11 @@ html:has(.titanium-shell[data-section='adaptations']) {
 
 .adapt-dot[data-state='unknown'] {
   background: var(--sbo-warn);
+}
+
+.adapt-dot[data-state='checking'] {
+  background: var(--sbo-accent);
+  animation: adapt-dot-pulse 1.1s ease-in-out infinite;
 }
 
 .adapt-domain-title {
@@ -374,6 +453,26 @@ html:has(.titanium-shell[data-section='adaptations']) {
   color: var(--sbo-faint);
 }
 
+.adapt-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sbo-muted);
+}
+
+.adapt-summary-item[data-state='ok'] {
+  color: var(--sbo-ok);
+}
+
+.adapt-summary-item[data-state='invalid'] {
+  color: var(--sbo-err);
+}
+
+.adapt-summary-item[data-state='unknown'] {
+  color: var(--sbo-warn);
+}
+
 /* Minimalist QR Overlay */
 .adapt-qr-overlay {
   position: fixed;
@@ -431,6 +530,16 @@ html:has(.titanium-shell[data-section='adaptations']) {
   .adapt-deck-tab:not([aria-selected='true']):hover {
     color: var(--sbo-ink);
     border-color: var(--sbo-line);
+  }
+  .adapt-deck-refresh:hover:enabled {
+    border-color: var(--sbo-line-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adapt-tab-dot[data-state='checking'],
+  .adapt-dot[data-state='checking'] {
+    animation: none;
   }
 }
 

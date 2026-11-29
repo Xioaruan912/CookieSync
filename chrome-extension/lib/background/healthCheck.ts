@@ -1,5 +1,10 @@
 import { collectSiteCookies, RuntimeMessageType } from '@sync-your-cookie/shared';
-import { checkProfileHealth, missingLoginKeys, siteProfileFor } from '@sync-your-cookie/shared/lib/siteProfiles';
+import {
+  checkProfileHealth,
+  missingLoginKeys,
+  siteProfileFor,
+  siteProfiles,
+} from '@sync-your-cookie/shared/lib/siteProfiles';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { isDeviceStandby } from './activeDevice/leaseManager';
@@ -15,14 +20,18 @@ const minIntervalMs = 10 * 60000;
 
 const checking = new Map<string, Promise<void>>();
 
-export async function checkSiteHealth(domain: string, options?: { force?: boolean }): Promise<void> {
+export async function checkSiteHealth(
+  domain: string,
+  options?: { force?: boolean; minIntervalMs?: number },
+): Promise<void> {
   if (!options?.force && isDeviceStandby()) return;
   const profile = siteProfileFor(domain);
   if (!profile || (!profile.healthCheck && !profile.loginKeys.length)) return;
   if (checking.has(profile.domain)) return checking.get(profile.domain);
+  const threshold = options?.minIntervalMs ?? minIntervalMs;
   if (!options?.force) {
     const entry = (await siteHealthStorage.get())[profile.domain];
-    if (entry?.checkedAt && Date.now() - entry.checkedAt < minIntervalMs) return;
+    if (entry?.checkedAt && Date.now() - entry.checkedAt < threshold) return;
   }
   const run = (async () => {
     const cookies = await collectSiteCookies(`https://${profile.domain}`).catch(() => []);
@@ -61,24 +70,38 @@ export async function checkSiteHealth(domain: string, options?: { force?: boolea
   return run;
 }
 
-async function runDailyChecks() {
+export async function checkAllSiteHealth(options?: { force?: boolean; minIntervalMs?: number }): Promise<void> {
+  const targets = siteProfiles.filter(profile => profile.healthCheck || profile.loginKeys.length);
+  await Promise.allSettled(targets.map(profile => checkSiteHealth(profile.domain, options)));
+}
+
+async function runPeriodicChecks() {
   if (isDeviceStandby()) return;
   try {
     const config = await domainConfigStorage.get();
-    for (const domain of Object.keys(config.domainMap)) {
-      if (siteProfileFor(domain)) void checkSiteHealth(domain);
-    }
+    const configured = new Set(Object.keys(config.domainMap));
+    const targets = siteProfiles.filter(
+      profile => (profile.healthCheck || profile.loginKeys.length) && configured.has(profile.domain),
+    );
+    await Promise.allSettled(targets.map(profile => checkSiteHealth(profile.domain)));
   } catch {
     /* Try again on the next alarm. */
   }
 }
 
 export function initSiteHealthChecks() {
-  void chrome.alarms.create(alarmName, { delayInMinutes: 30, periodInMinutes: 720 });
+  void chrome.alarms.create(alarmName, { delayInMinutes: 10, periodInMinutes: 180 });
   chrome.alarms.onAlarm.addListener(alarm => {
-    if (alarm.name === alarmName) void runDailyChecks();
+    if (alarm.name === alarmName) void runPeriodicChecks();
   });
   registerExtensionHandler(RuntimeMessageType.CheckSiteHealth, async message => {
+    if (message.all === true || message.domain === '*') {
+      await checkAllSiteHealth({
+        force: message.force !== false,
+        minIntervalMs: typeof message.staleMs === 'number' ? message.staleMs : undefined,
+      });
+      return { isOk: true, msg: '全部站点健康检查完成' };
+    }
     await checkSiteHealth(String(message.domain || ''), { force: true });
     return { isOk: true, msg: '健康检查完成' };
   });
