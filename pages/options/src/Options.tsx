@@ -9,6 +9,7 @@ import { SettingsPopover } from './components/SettingsPopover';
 import { SiteHealthSettings } from './components/SiteHealthSettings';
 import { SitePolicySettings } from './components/SitePolicySettings';
 import { WebdavSettings } from './components/WebdavSettings';
+import { WhatsNewModal } from './components/WhatsNewModal';
 
 const sections = {
   overview: { label: '总览', enLabel: 'Overview', icon: LayoutDashboard },
@@ -100,6 +101,7 @@ const Options = () => {
 
         {section === 'about' ? <AboutSettings /> : null}
       </main>
+      <WhatsNewModal />
       <Toaster theme={theme} position="top-center" richColors visibleToasts={1} toastOptions={{ duration: 2200 }} />
     </div>
   );

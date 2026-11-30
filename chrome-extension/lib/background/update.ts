@@ -71,8 +71,27 @@ export function initUpdateChecks() {
   chrome.runtime.onStartup.addListener(() => {
     void runUpdateCheck();
   });
-  chrome.runtime.onInstalled.addListener(() => {
+  chrome.runtime.onInstalled.addListener(details => {
     void runUpdateCheck();
+    void (async () => {
+      const current = chrome.runtime.getManifest().version;
+      const status = await updateStatusStorage.get();
+      if (details.reason === 'update' && details.previousVersion && details.previousVersion !== current) {
+        if (status.seenWhatsNewVersion !== current) {
+          await updateStatusStorage.update({
+            pendingWhatsNewVersion: current,
+            pendingWhatsNewFrom: details.previousVersion,
+            seenWhatsNewVersion: current,
+            state: 'idle',
+            latestVersion: current,
+            error: '',
+          });
+          await chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#overview') }).catch(() => {});
+        }
+      } else if (details.reason === 'install' && !status.seenWhatsNewVersion) {
+        await updateStatusStorage.update({ seenWhatsNewVersion: current });
+      }
+    })();
   });
 
   registerExtensionHandler(RuntimeMessageType.CheckUpdate, async () => {

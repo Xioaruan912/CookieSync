@@ -1,5 +1,7 @@
 import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
 
+export { getReleaseNote, RELEASE_NOTES, type ReleaseNoteEntry, type ReleaseNoteHighlight } from './changelog';
+
 /**
  * Update checks read the public GitHub Releases feed of this repository. Chrome
  * never auto-reloads an unpacked extension, so the flow is: check → download the

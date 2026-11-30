@@ -14,6 +14,12 @@ export interface IUpdateStatus {
   downloadName?: string;
   downloadId?: number;
   error?: string;
+  /** Version waiting to display the one-time post-update "What's New" modal. */
+  pendingWhatsNewVersion?: string;
+  /** Previous version before the update, for displaying "vA → vB". */
+  pendingWhatsNewFrom?: string;
+  /** Last version whose post-update "What's New" modal has already been shown. */
+  seenWhatsNewVersion?: string;
 }
 
 const storage = createStorage<IUpdateStatus>(
