@@ -1,7 +1,9 @@
 import { useGSAP } from '@gsap/react';
 import {
+  canonicalSiteHost,
   extractDomainAndPort,
   isUpdateForInstalledRelease,
+  matchesSiteScope,
   RuntimeMessageType,
   siteProfileFor,
   useLocale,
@@ -15,6 +17,7 @@ import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncSta
 import { isSiteAllowed } from '@sync-your-cookie/storage/lib/commonSites';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
+import { siteActivityStorage } from '@sync-your-cookie/storage/lib/siteActivityStorage';
 import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { sitePolicyStorage } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
 import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
@@ -50,6 +53,7 @@ const Popup = () => {
   const webdav = useStorageSuspense(webdavStorage);
   const policy = useSyncExternalStore(sitePolicyStorage.subscribe, sitePolicyStorage.getSnapshot);
   const health = useStorageSuspense(siteHealthStorage);
+  const activity = useStorageSuspense(siteActivityStorage);
   const config = useStorageSuspense(domainConfigStorage);
   const [tab, setTab] = useState<chrome.tabs.Tab>();
   const [loading, setLoading] = useState(true);
@@ -233,6 +237,35 @@ const Popup = () => {
     (registered || settings.autoDiscoverSites !== false) &&
     (autoPush || autoPull);
 
+  const siteActivityEntry = (() => {
+    if (!domain) return undefined;
+    const direct = activity[domain] || activity[canonicalSiteHost(domain)];
+    if (direct) return direct;
+    const key = Object.keys(activity).find(host => matchesSiteScope(host, domain));
+    return key ? activity[key] : undefined;
+  })();
+
+  const siteLastSyncText = (() => {
+    if (!domain || !listed) return '';
+    const pushAt = siteActivityEntry?.lastPushAt || 0;
+    const pullAt = siteActivityEntry?.lastPullAt || 0;
+    const latest = Math.max(pushAt, pullAt);
+    if (!latest) return t('此站尚未同步', 'Not synced yet');
+    const kind = pushAt >= pullAt ? t('推送', 'pushed') : t('拉取', 'pulled');
+    const diffMin = Math.max(0, Math.floor((Date.now() - latest) / 60000));
+    if (diffMin < 1) return t(`刚刚已${kind}`, `Just ${kind}`);
+    if (diffMin < 60) return t(`${diffMin} 分钟前已${kind}`, `${diffMin}m ago · ${kind}`);
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return t(`${diffHour} 小时前已${kind}`, `${diffHour}h ago · ${kind}`);
+    const formatted = new Intl.DateTimeFormat(isEn ? 'en-US' : 'zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(latest);
+    return t(`${formatted} 已${kind}`, `${formatted} · ${kind}`);
+  })();
+
   return (
     <main ref={rootRef} className="cc-popup">
       <header className="cc-header">
@@ -292,6 +325,11 @@ const Popup = () => {
         </div>
 
         <h1 id="current-site">{loading ? t('正在识别网站…', 'Detecting site…') : domain || t('非普通网页', 'System page')}</h1>
+        {siteLastSyncText ? (
+          <p className="m-0 -mt-1 text-[11.5px] text-[var(--sbo-muted)]" role="status">
+            {siteLastSyncText}
+          </p>
+        ) : null}
 
         <div className="cc-bridge" data-active={routeActive} data-moving={action} aria-hidden="true">
           <span>{t('本机', 'Local')}</span>
