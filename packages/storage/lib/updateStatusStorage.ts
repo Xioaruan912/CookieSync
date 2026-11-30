@@ -20,6 +20,10 @@ export interface IUpdateStatus {
   pendingWhatsNewFrom?: string;
   /** Last version whose post-update "What's New" modal has already been shown. */
   seenWhatsNewVersion?: string;
+  /** True once right after a fresh install until the user dismisses the 3-step Welcome guide. */
+  pendingWelcome?: boolean;
+  /** Prevents the first-install Welcome guide from ever reappearing. */
+  seenWelcome?: boolean;
 }
 
 const storage = createStorage<IUpdateStatus>(

@@ -9,19 +9,23 @@ export interface BadgeDisplay {
 }
 
 let transientError: { message: string; at: number } | null = null;
+let transientSuccess: { message: string; at: number } | null = null;
+let transientSuccessTimer: ReturnType<typeof setTimeout> | undefined;
 let initialized = false;
 
 /**
  * Pure priority state machine for the toolbar badge:
  * 1. Transient command error ('!')
- * 2. Active takeover ('⇄')
- * 3. Active push/pull transfer ('⇅' / '↑' / '↓')
- * 4. Pending upload queue count ('1'..'99')
- * 5. Expired adapted site session ('!')
- * 6. Idle ('')
+ * 2. Transient command success ('✓', 2.5s)
+ * 3. Active takeover ('⇄')
+ * 4. Active push/pull transfer ('⇅' / '↑' / '↓')
+ * 5. Pending upload queue count ('1'..'99')
+ * 6. Expired adapted site session ('!')
+ * 7. Idle ('')
  */
 export function computeBadgeDisplay(input: {
   error?: string | null;
+  success?: string | null;
   phase?: AutoSyncStatus['phase'];
   pushing?: boolean;
   pulling?: boolean;
@@ -32,6 +36,9 @@ export function computeBadgeDisplay(input: {
 }): BadgeDisplay {
   if (input.error) {
     return { text: '!', color: '#D93829', title: `CookieSync：${input.error}` };
+  }
+  if (input.success) {
+    return { text: '✓', color: '#16A34A', title: `CookieSync：${input.success}` };
   }
   if (input.phase === 'taking-over' || input.deviceRole === 'taking-over') {
     return { text: '⇄', color: '#248A3D', title: 'CookieSync：正在从另一台电脑接班同步…' };
@@ -85,15 +92,19 @@ export async function refreshBadge(): Promise<void> {
       autoSyncStatusStorage.get(),
       siteHealthStorage.get(),
     ]);
-    // Auto-expire transient command error after 2 minutes.
+    // Auto-expire transient command error after 2 minutes, success after 2.5s.
     if (transientError && Date.now() - transientError.at > 2 * 60000) {
       transientError = null;
+    }
+    if (transientSuccess && Date.now() - transientSuccess.at > 3000) {
+      transientSuccess = null;
     }
     const expiredDomains = Object.entries(siteHealth || {})
       .filter(([, entry]) => entry?.state === 'invalid' || entry?.loginKeysMissing === true)
       .map(([domain]) => domain);
     const display = computeBadgeDisplay({
       error: transientError?.message || null,
+      success: transientSuccess?.message || null,
       phase: syncStatus.phase,
       pushing: domainStatus.pushing,
       pulling: domainStatus.pulling,
@@ -113,7 +124,20 @@ export async function refreshBadge(): Promise<void> {
 }
 
 export function setTransientBadgeError(message: string) {
+  transientSuccess = null;
   transientError = { message, at: Date.now() };
+  void refreshBadge();
+}
+
+export function setTransientBadgeSuccess(message: string) {
+  transientError = null;
+  transientSuccess = { message, at: Date.now() };
+  if (transientSuccessTimer) clearTimeout(transientSuccessTimer);
+  transientSuccessTimer = setTimeout(() => {
+    transientSuccess = null;
+    transientSuccessTimer = undefined;
+    void refreshBadge();
+  }, 2500);
   void refreshBadge();
 }
 

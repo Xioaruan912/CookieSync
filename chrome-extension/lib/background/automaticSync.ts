@@ -59,6 +59,7 @@ const alarmName = 'cookiesync-retry';
 let backgroundReady: Promise<unknown> = Promise.resolve();
 let sessionStartup: Promise<void> | undefined;
 let connectionTimer: ReturnType<typeof setTimeout> | undefined;
+let onlineRetryTimer: ReturnType<typeof setTimeout> | undefined;
 let initialized = false;
 
 export function setAutomaticSyncReady(ready: Promise<unknown>) {
@@ -161,6 +162,25 @@ export function initAutomaticSync() {
   chrome.runtime.onStartup.addListener(() => {
     void startAutomaticSession();
   });
+
+  // Automatically recover and flush queued changes 2s after network/proxy reconnection.
+  if (typeof globalThis.addEventListener === 'function') {
+    globalThis.addEventListener('online', () => {
+      if (onlineRetryTimer) clearTimeout(onlineRetryTimer);
+      onlineRetryTimer = setTimeout(() => {
+        onlineRetryTimer = undefined;
+        void backgroundReady
+          .then(async () => {
+            if (isDeviceStandby()) return;
+            const settings = await settingsStorage.get();
+            if (settings.backgroundSync === false) return;
+            await restoreAtStartup(true);
+            await flushAutomaticSync(true);
+          })
+          .catch(() => {});
+      }, 2000);
+    });
+  }
   chrome.cookies.onChanged.addListener(async ({ cookie, removed, cause }) => {
     // Chrome follows an overwrite removal with the replacement. Capture the settled cookie.
     if (removed && cause === 'overwrite') return;

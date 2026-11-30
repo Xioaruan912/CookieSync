@@ -17,7 +17,7 @@ import { readSiteRules } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
 import { syncFeedbackStorage } from '@sync-your-cookie/storage/lib/syncFeedbackStorage';
 import { deviceIdentityStorage, syncRuntimeStorage } from '@sync-your-cookie/storage/lib/syncRuntimeStorage';
 import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
-import { clearTransientBadgeError, setTransientBadgeError } from './badgeController';
+import { clearTransientBadgeError, setTransientBadgeError, setTransientBadgeSuccess } from './badgeController';
 import { registerExtensionHandler } from './router';
 import { pullSingleSite, pushSingleSite } from './sync/batch';
 import { getUploadingJobs } from './sync/reconciler';
@@ -106,9 +106,13 @@ export function initOverview() {
       const domain =
         Object.keys(config.domainMap).find(site => matchesSiteScope(site, hostname)) || canonicalSiteHost(hostname);
       try {
-        if (command === 'push-current-site') await pushSite(domain);
-        else await pullSite(domain);
-        clearTransientBadgeError();
+        if (command === 'push-current-site') {
+          const summary = await pushSite(domain);
+          setTransientBadgeSuccess(`已推送 ${domain}（${summary.cookies} Cookies）`);
+        } else {
+          await pullSite(domain);
+          setTransientBadgeSuccess(`已拉取 ${domain}`);
+        }
       } catch (error) {
         setTransientBadgeError(error instanceof Error ? error.message : '操作失败');
       }

@@ -468,8 +468,40 @@ export function WebdavSettings() {
                       id="webdav-url"
                       type="url"
                       value={config.url}
-                      onChange={e => update('url', e.target.value)}
-                      placeholder="https://dav.jianguoyun.com/dav/"
+                      onChange={e => {
+                        const raw = e.target.value;
+                        if (raw.trim().startsWith('cookiesync://pair#')) {
+                          try {
+                            const payload = decodePairingCode(raw);
+                            setConfig(prev => ({
+                              ...prev,
+                              url: payload.url,
+                              username: payload.username,
+                              password: payload.password,
+                              path: payload.path,
+                              allowUnsafeWrites: payload.allowUnsafeWrites ?? isLikelyGatewayWebdavUrl(payload.url),
+                            }));
+                            setDirty(true);
+                            if (payload.encryptionEnabled && payload.encryptionPassword) {
+                              void settingsStorage.update({
+                                encryptionEnabled: true,
+                                encryptionPassword: payload.encryptionPassword,
+                              });
+                            }
+                            toast.success(
+                              t(
+                                '已自动识别配对口令并填入全部配置，请点击「保存并使用 WebDAV」',
+                                'Pairing code detected and filled in! Click Save & Use WebDAV to finish.',
+                              ),
+                            );
+                            return;
+                          } catch {
+                            /* Fall through to normal URL input if incomplete. */
+                          }
+                        }
+                        update('url', raw);
+                      }}
+                      placeholder={t('https://dav.jianguoyun.com/dav/（也可直接粘贴配对口令）', 'https://dav.jianguoyun.com/dav/ (or paste pairing code)')}
                     />
                     {urlCheck.error ? (
                       <p className="sbo-hint" data-tone="error" role="alert">

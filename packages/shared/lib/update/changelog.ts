@@ -13,6 +13,43 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.8': {
+    version: '2.6.8',
+    summaryZh: '本次更新全面升级了多端可视化、同步流畅度与日常快捷手感：',
+    summaryEn: 'This update upgrades multi-device visibility, sync responsiveness, and everyday polish:',
+    highlights: [
+      {
+        titleZh: '总览页「设备同步关系图」与键盘导航',
+        titleEn: 'Device Sync Topology Graph & Keyboard Nav',
+        detailZh: '一眼看清本机、WebDAV、对端电脑与手机槽位关系；支持 `/` 搜索、`←/→` 翻页与 `↑/↓` 选站。',
+        detailEn: 'See local PC, WebDAV hub, peer desktop, and mobile slot roles; navigate with /, ←/→, and ↑/↓.',
+      },
+      {
+        titleZh: 'Adaptations 自动批量验证 & 失效图标角标',
+        titleEn: 'Auto-Verify Adapted Sites & Expired Session Badge',
+        detailZh: '打开适配页自动并行验证并显示标签状态点；掉登录时工具栏角标与 Popup 同步提示。',
+        detailEn: 'Auto-verifies adapted sites with status dots, toolbar badge alerts, and inline Popup checks.',
+      },
+      {
+        titleZh: '首次登录快通道、音视频延迟刷新与断网自动补传',
+        titleEn: 'Fresh Login Fast-Track, Media-Safe Reload & Online Retry',
+        detailZh: '新登录 1 秒优先上云；跳过正在播音视频的标签页防打断；断网/切代理恢复后自动静默补传。',
+        detailEn: 'Expedites fresh logins in ~1s, defers reloading audible tabs, and auto-retries on reconnect.',
+      },
+      {
+        titleZh: '配对码盲贴自动识别 & 快捷键绿勾反馈',
+        titleEn: 'Smart Pairing Paste & Shortcut ✓ Feedback',
+        detailZh: '把配对口令直接粘进 WebDAV 地址框即可一键填完；快捷键推拉成功后图标闪亮绿色 ✓。',
+        detailEn: 'Paste pairing codes straight into the WebDAV URL field; shortcuts flash a green ✓ badge.',
+      },
+      {
+        titleZh: '按需脚本注入与首次安装 3 步引导',
+        titleEn: 'On-Demand Injection & 3-Step Welcome Guide',
+        detailZh: '移除全局网页注入，仅在名单内站点按需运行；新安装与版本更新均提供简洁一次性引导。',
+        detailEn: 'Runs strictly on demand for listed sites, with one-time Welcome and What’s New guides.',
+      },
+    ],
+  },
   '2.6.7': {
     version: '2.6.7',
     summaryZh: '本次更新全面升级了多端可视化、同步流畅度与登录失效感知体验：',

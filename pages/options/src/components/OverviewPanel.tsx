@@ -59,6 +59,7 @@ export function OverviewPanel() {
   const operationRef = useRef<Operation>();
   const viewport = useRef<HTMLDivElement>(null);
   const listCard = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const requestNumber = useRef(0);
   const pageMotion = useRef(0);
   const selectMotion = useRef(false);
@@ -221,13 +222,55 @@ export function OverviewPanel() {
     />
   );
 
-  const changePage = (direction: number, animated: boolean) => {
-    const next = Math.min(pages - 1, Math.max(0, activePage + direction));
-    if (next === activePage) return;
-    pageMotion.current = animated ? direction : 0;
-    selectMotion.current = false;
-    setPage(next);
-  };
+  const changePage = useCallback(
+    (direction: number, animated: boolean) => {
+      const next = Math.min(pages - 1, Math.max(0, activePage + direction));
+      if (next === activePage) return;
+      pageMotion.current = animated ? direction : 0;
+      selectMotion.current = false;
+      setPage(next);
+    },
+    [activePage, pages],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialog || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const inInput =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || target?.isContentEditable;
+      if (inInput) {
+        if (event.key === 'Escape' && target === searchInputRef.current) {
+          if (query) {
+            setQuery('');
+            setPage(0);
+          } else {
+            searchInputRef.current?.blur();
+          }
+        }
+        return;
+      }
+      if (event.key === '/') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        changePage(-1, true);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        changePage(1, true);
+      } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && visible.length > 0) {
+        event.preventDefault();
+        const curIdx = visible.findIndex(site => site.domain === selected?.domain);
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const nextIdx = curIdx < 0 ? 0 : Math.min(visible.length - 1, Math.max(0, curIdx + delta));
+        selectMotion.current = true;
+        setSelectedDomain(visible[nextIdx].domain);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [changePage, dialog, query, selected?.domain, visible]);
 
   return (
     <div className="overview-console">
@@ -267,9 +310,10 @@ export function OverviewPanel() {
               <label className="overview-query">
                 <Search size={14} aria-hidden="true" />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   aria-label={t('搜索网站', 'Search sites')}
-                  placeholder={t('搜索网站', 'Search sites')}
+                  placeholder={t('搜索网站 (/)', 'Search sites (/)')}
                   value={query}
                   onChange={event => {
                     selectMotion.current = false;

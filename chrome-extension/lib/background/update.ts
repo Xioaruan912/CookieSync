@@ -88,8 +88,16 @@ export function initUpdateChecks() {
           });
           await chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#overview') }).catch(() => {});
         }
-      } else if (details.reason === 'install' && !status.seenWhatsNewVersion) {
-        await updateStatusStorage.update({ seenWhatsNewVersion: current });
+      } else if (details.reason === 'install') {
+        const shouldWelcome = !status.seenWelcome;
+        await updateStatusStorage.update({
+          seenWhatsNewVersion: current,
+          seenWelcome: true,
+          ...(shouldWelcome ? { pendingWelcome: true } : {}),
+        });
+        if (shouldWelcome) {
+          await chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#connection') }).catch(() => {});
+        }
       }
     })();
   });
