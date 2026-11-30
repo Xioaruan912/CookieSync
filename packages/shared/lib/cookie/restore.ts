@@ -11,9 +11,16 @@ const loginSites = [
   'deepseek.com',
   'github.com',
   'notion.so',
+  'feishu.cn',
+  'yuque.com',
   'zhihu.com',
   'weibo.com',
   'x.com',
+  'v2ex.com',
+  'linux.do',
+  'nodeseek.com',
+  'steampowered.com',
+  'steamcommunity.com',
 ];
 const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 

@@ -58,9 +58,16 @@ test('collects supported site families with exact domain boundaries', () => {
     'deepseek.com',
     'github.com',
     'notion.so',
+    'feishu.cn',
+    'yuque.com',
     'zhihu.com',
     'weibo.com',
     'x.com',
+    'v2ex.com',
+    'linux.do',
+    'nodeseek.com',
+    'steampowered.com',
+    'steamcommunity.com',
   ]) {
     assert.equal(syncCookieDomain(`www.${root}`), root);
     assert.ok(matchesSyncDomain(`www.${root}`, `passport.${root}`));

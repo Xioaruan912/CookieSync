@@ -80,8 +80,24 @@ test('xiaohongshu, douyin, and icloud verify login keys locally without a networ
   assert.equal(profiles.siteProfileFor('chat.deepseek.com').domain, 'deepseek.com');
   assert.deepEqual(profiles.siteProfileFor('gist.github.com').loginKeys, ['user_session', 'logged_in']);
   assert.deepEqual(profiles.siteProfileFor('www.notion.so').loginKeys, ['token_v2']);
+  assert.equal(profiles.siteProfileFor('team.feishu.cn').domain, 'feishu.cn');
+  assert.equal(profiles.siteProfileFor('team.feishu.cn').fastSync, true);
+  assert.deepEqual(profiles.siteProfileFor('www.yuque.com').loginKeys, ['_yuque_session']);
   assert.deepEqual(profiles.siteProfileFor('s.weibo.com').loginKeys, ['SUB', 'SUBP']);
   assert.deepEqual(profiles.siteProfileFor('x.com').loginKeys, ['auth_token', 'ct0']);
+  assert.deepEqual(profiles.siteProfileFor('www.v2ex.com').loginKeys, ['A2']);
+  assert.deepEqual(profiles.siteProfileFor('linux.do').loginKeys, ['_t']);
+  assert.deepEqual(profiles.siteProfileFor('www.nodeseek.com').loginKeys, ['session']);
+  assert.deepEqual(profiles.siteProfileFor('store.steampowered.com').loginKeys, ['steamLoginSecure']);
+  assert.deepEqual(profiles.siteProfileFor('steamcommunity.com').loginKeys, ['steamLoginSecure']);
+  assert.equal(
+    profiles.evaluateLoginGuard('store.steampowered.com', [], [{ name: 'steamLoginSecure' }]).blocked,
+    true,
+  );
+  assert.equal(
+    profiles.evaluateLoginGuard('linux.do', [], [{ name: '_t' }]).blocked,
+    true,
+  );
 });
 
 test('zhihu profile parses read-only /api/v4/me health responses cleanly', async () => {

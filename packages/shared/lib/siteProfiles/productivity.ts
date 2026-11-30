@@ -25,3 +25,28 @@ export const profileNotion: SiteProfile = {
   fastSync: true,
   loginPageUrl: 'https://www.notion.so/login',
 };
+
+/**
+ * Feishu (feishu.cn) workspace family sync guard.
+ * Captures tenant & auth subdomains (`*.feishu.cn`) and expedites post-QR sync.
+ */
+export const profileFeishu: SiteProfile = {
+  domain: 'feishu.cn',
+  loginKeys: [],
+  uaSensitive: false,
+  singleSession: false,
+  fastSync: true,
+  loginPageUrl: 'https://www.feishu.cn/',
+};
+
+/**
+ * Yuque (yuque.com) web login guard.
+ */
+export const profileYuque: SiteProfile = {
+  domain: 'yuque.com',
+  loginKeys: ['_yuque_session'],
+  uaSensitive: false,
+  singleSession: false,
+  fastSync: true,
+  loginPageUrl: 'https://www.yuque.com/login',
+};

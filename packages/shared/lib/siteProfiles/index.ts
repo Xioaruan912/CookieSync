@@ -22,9 +22,16 @@ import { profileAlipan } from './alipan';
 import { profileBaiduPan } from './baiduPan';
 import { profileBilibili } from './bilibili';
 import { profileCloud189 } from './cloud189';
+import {
+  profileLinuxDo,
+  profileNodeSeek,
+  profileSteamCommunity,
+  profileSteamStore,
+  profileV2ex,
+} from './community';
 import { profileDouyin } from './douyin';
 import { profileIcloud, profileIcloudCn } from './icloud';
-import { profileGithub, profileNotion } from './productivity';
+import { profileFeishu, profileGithub, profileNotion, profileYuque } from './productivity';
 import { profileQuark } from './quark';
 import { profileWeibo, profileX, profileZhihu } from './social';
 import { profileXiaohongshu } from './xiaohongshu';
@@ -329,10 +336,17 @@ export const siteProfiles: SiteProfile[] = [
   profileDeepseek,
   profileGithub,
   profileNotion,
+  profileFeishu,
+  profileYuque,
   profileBilibili,
   profileZhihu,
   profileWeibo,
   profileX,
+  profileV2ex,
+  profileLinuxDo,
+  profileNodeSeek,
+  profileSteamStore,
+  profileSteamCommunity,
   profileXiaohongshu,
   profileDouyin,
 ];

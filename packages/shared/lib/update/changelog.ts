@@ -13,6 +13,25 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.13': {
+    version: '2.6.13',
+    summaryZh: '新增 7 个办公协作、技术社区与游戏平台站点的专项适配与防降级保护：',
+    summaryEn: 'Added dedicated session protection & family sync for 7 workspace, tech community, and gaming sites:',
+    highlights: [
+      {
+        titleZh: '飞书与语雀办公协作专项适配',
+        titleEn: 'Feishu & Yuque Workspace Adaptation',
+        detailZh: '支持飞书租户全子域（*.feishu.cn）家族捕获与语雀 _yuque_session 防降级，扫码登录后 1 秒快同步。',
+        detailEn: 'Added full *.feishu.cn tenant subdomain family capture and Yuque _yuque_session anti-downgrade with 1s fast sync.',
+      },
+      {
+        titleZh: 'V2EX、LINUX DO、NodeSeek 与 Steam 双站专项适配',
+        titleEn: 'V2EX, LINUX DO, NodeSeek & Steam Adaptation',
+        detailZh: '保护核心登录凭证（A2 / _t / session / steamLoginSecure），覆盖 Steam 商店与社区双域，防止未登录态覆盖云端会话并减少 Steam 令牌验证。',
+        detailEn: 'Protects core auth cookies (A2 / _t / session / steamLoginSecure) across Steam Store & Community, preventing logged-out overwrites and extra Steam Guard prompts.',
+      },
+    ],
+  },
   '2.6.12': {
     version: '2.6.12',
     summaryZh: '新增 8 个高频 AI、开发效率与社区站点的专项适配与防降级保护：',
