@@ -1,6 +1,6 @@
 import type { ICookie } from '@sync-your-cookie/protobuf';
 
-const loginSites = ['xiaohongshu.com', 'douyin.com', '115.com'];
+const loginSites = ['xiaohongshu.com', 'douyin.com', '115.com', 'icloud.com', 'icloud.com.cn'];
 const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
 export const canonicalSiteHost = (host: string) => host.toLowerCase().replace(/^www\./, '');

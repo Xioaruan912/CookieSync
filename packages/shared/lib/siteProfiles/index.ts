@@ -22,6 +22,7 @@ import { profileBaiduPan } from './baiduPan';
 import { profileBilibili } from './bilibili';
 import { profileCloud189 } from './cloud189';
 import { profileDouyin } from './douyin';
+import { profileIcloud, profileIcloudCn } from './icloud';
 import { profileQuark } from './quark';
 import { profileXiaohongshu } from './xiaohongshu';
 
@@ -318,6 +319,8 @@ export const siteProfiles: SiteProfile[] = [
   profileQuark,
   profileAlipan,
   profileCloud189,
+  profileIcloud,
+  profileIcloudCn,
   profileBilibili,
   profileXiaohongshu,
   profileDouyin,

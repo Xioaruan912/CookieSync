@@ -47,15 +47,34 @@ test('the 115 profile keeps the verified login key set and a read-only health en
   assert.equal(profiles.siteProfileFor('www.xiaohongshu.com').domain, 'xiaohongshu.com');
 });
 
-test('xiaohongshu and douyin verify login keys locally without a network probe', () => {
+test('xiaohongshu, douyin, and icloud verify login keys locally without a network probe', () => {
   const xhs = profiles.siteProfileFor('www.xiaohongshu.com');
   const dy = profiles.siteProfileFor('www.douyin.com');
+  const icloud = profiles.siteProfileFor('www.icloud.com');
+  const icloudCn = profiles.siteProfileFor('setup.icloud.com.cn');
   assert.deepEqual(xhs.loginKeys, ['web_session']);
   assert.deepEqual(dy.loginKeys, ['sessionid']);
+  assert.equal(icloud.domain, 'icloud.com');
+  assert.equal(icloudCn.domain, 'icloud.com.cn');
+  assert.deepEqual(icloud.loginKeys, ['X-APPLE-WEBAUTH-TOKEN', 'X-APPLE-WEBAUTH-USER']);
   assert.equal(xhs.healthCheck, undefined, 'signed APIs cannot serve as a stable read-only probe');
   assert.equal(dy.healthCheck, undefined);
+  assert.equal(icloud.healthCheck, undefined);
+  assert.equal(icloudCn.healthCheck, undefined);
   assert.deepEqual(profiles.missingLoginKeys(xhs, [{ name: 'web_session' }]), []);
   assert.deepEqual(profiles.missingLoginKeys(dy, []), ['sessionid']);
+  assert.deepEqual(
+    profiles.missingLoginKeys(icloud, [{ name: 'X-APPLE-WEBAUTH-TOKEN' }]),
+    ['X-APPLE-WEBAUTH-USER'],
+  );
+  assert.equal(
+    profiles.evaluateLoginGuard(
+      'www.icloud.com',
+      [{ name: 'X-APPLE-WEBAUTH-TOKEN' }],
+      [{ name: 'X-APPLE-WEBAUTH-TOKEN' }, { name: 'X-APPLE-WEBAUTH-USER' }],
+    ).blocked,
+    true,
+  );
 });
 
 test('missingLoginKeys reports exactly the absent login cookies', () => {

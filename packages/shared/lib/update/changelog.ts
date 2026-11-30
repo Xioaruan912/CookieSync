@@ -13,6 +13,19 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.11': {
+    version: '2.6.11',
+    summaryZh: '新增 iCloud（国际区与中国区）专项适配与全子域登录态同步：',
+    summaryEn: 'Added dedicated iCloud (Global & China) session adaptation and subdomain family sync:',
+    highlights: [
+      {
+        titleZh: 'iCloud 国际区与云上贵州双区适配',
+        titleEn: 'iCloud Global & China (icloud.com / icloud.com.cn)',
+        detailZh: '内置加入白名单，支持全子域家族 Cookie 捕获与恢复、核心 Apple WebAuth 凭证防降级保护，以及登录后 1 秒快通道同步。',
+        detailEn: 'Added to built-in allowlist with subdomain family capture, anti-downgrade guard for Apple WebAuth cookies, and 1s fresh-login fast sync.',
+      },
+    ],
+  },
   '2.6.10': {
     version: '2.6.10',
     summaryZh: '本次更新面向 Chrome 应用商店正式上架做了全面细节打磨与闭环完善：',
