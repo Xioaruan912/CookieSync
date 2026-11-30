@@ -13,6 +13,14 @@ const maxConflictRetries = 3;
 
 export type DeviceSlotKind = 'desktop' | 'mobile';
 
+export interface KnownPeerDevice {
+  deviceId: string;
+  deviceName: string;
+  userAgentFamily: string;
+  lastSeenAt: number;
+  kind: DeviceSlotKind;
+}
+
 export interface DeviceLeaseSlot {
   deviceId: string;
   deviceName: string;
@@ -36,6 +44,8 @@ export interface RemoteDeviceLease {
     desktop?: DeviceLeaseSlot;
     mobile?: DeviceLeaseSlot;
   };
+  /** Recent participating devices across takeovers so peers stay visible even after reinstalls. */
+  peers?: Record<string, KnownPeerDevice>;
 }
 
 export type LeaseHandoverDecision =
@@ -98,9 +108,94 @@ export function slotOutranks(candidate: DeviceLeaseSlot, incoming: DeviceLeaseSl
   return candidate.deviceId > incoming.deviceId;
 }
 
+const maxKnownPeers = 6;
+
+function normalizePeers(raw: unknown): Record<string, KnownPeerDevice> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const entries: KnownPeerDevice[] = [];
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const item = value as Partial<KnownPeerDevice>;
+    const deviceId = typeof item.deviceId === 'string' && item.deviceId.trim() ? item.deviceId.trim() : key.trim();
+    if (!deviceId) continue;
+    const kind: DeviceSlotKind = item.kind === 'mobile' ? 'mobile' : 'desktop';
+    const deviceName =
+      typeof item.deviceName === 'string' && item.deviceName.trim() ? item.deviceName.trim() : deviceId.slice(0, 8);
+    entries.push({
+      deviceId,
+      deviceName,
+      userAgentFamily: typeof item.userAgentFamily === 'string' ? item.userAgentFamily : '',
+      lastSeenAt: Number(item.lastSeenAt) || 0,
+      kind,
+    });
+  }
+  if (!entries.length) return undefined;
+  entries.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+  const result: Record<string, KnownPeerDevice> = {};
+  for (const entry of entries.slice(0, maxKnownPeers)) {
+    result[entry.deviceId] = entry;
+  }
+  return result;
+}
+
+function mergeKnownPeers(
+  existing: RemoteDeviceLease | null,
+  ...slots: Array<{ slot?: DeviceLeaseSlot; kind: DeviceSlotKind }>
+): Record<string, KnownPeerDevice> | undefined {
+  const map: Record<string, KnownPeerDevice> = { ...(normalizePeers(existing?.peers) || {}) };
+  for (const { slot, kind } of slots) {
+    if (!slot?.deviceId?.trim()) continue;
+    const id = slot.deviceId.trim();
+    const prev = map[id];
+    const seenAt = Math.max(slot.leaseAt || 0, slot.lastDataWriteAt || 0, prev?.lastSeenAt || 0);
+    map[id] = {
+      deviceId: id,
+      deviceName: slot.deviceName?.trim() || prev?.deviceName || id.slice(0, 8),
+      userAgentFamily: slot.userAgentFamily || prev?.userAgentFamily || '',
+      lastSeenAt: seenAt,
+      kind,
+    };
+  }
+  return normalizePeers(map);
+}
+
+/**
+ * Finds the most recently seen peer desktop device in the cloud lease that is NOT `localDeviceId`.
+ * Checks both `slots.desktop` and the persistent `peers` history so a standby PC stays visible
+ * even after this PC takes over or is freshly installed.
+ */
+export function getLatestPeerDesktop(
+  lease: RemoteDeviceLease | null | undefined,
+  localDeviceId: string | undefined,
+): KnownPeerDevice | undefined {
+  if (!lease) return undefined;
+  const selfId = localDeviceId?.trim();
+  const candidates: KnownPeerDevice[] = [];
+  const activeDesktop = getLeaseSlot(lease, 'desktop');
+  if (activeDesktop && activeDesktop.deviceId !== selfId) {
+    candidates.push({
+      deviceId: activeDesktop.deviceId,
+      deviceName: activeDesktop.deviceName,
+      userAgentFamily: activeDesktop.userAgentFamily,
+      lastSeenAt: Math.max(activeDesktop.leaseAt || 0, activeDesktop.lastDataWriteAt || 0),
+      kind: 'desktop',
+    });
+  }
+  if (lease.peers) {
+    for (const peer of Object.values(lease.peers)) {
+      if (peer.kind === 'desktop' && peer.deviceId !== selfId) {
+        candidates.push(peer);
+      }
+    }
+  }
+  if (!candidates.length) return undefined;
+  candidates.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+  return candidates[0];
+}
+
 /**
  * Builds a complete dual-slot lease by updating ONLY `kind` while preserving the
- * opposite slot (`mobile` when updating `desktop`, and vice versa) untouched.
+ * opposite slot (`mobile` when updating `desktop`, and vice versa) and peer history untouched.
  */
 export function buildMergedLease(
   existing: RemoteDeviceLease | null,
@@ -112,6 +207,12 @@ export function buildMergedLease(
   const desktop = kind === 'desktop' ? slot : prevDesktop;
   const mobile = kind === 'mobile' ? slot : prevMobile;
   const primary = desktop || slot;
+  const peers = mergeKnownPeers(
+    existing,
+    { slot: prevDesktop, kind: 'desktop' },
+    { slot: prevMobile, kind: 'mobile' },
+    { slot, kind },
+  );
   return {
     version: 1,
     activeDeviceId: primary.deviceId,
@@ -125,6 +226,7 @@ export function buildMergedLease(
       ...(desktop ? { desktop } : {}),
       ...(mobile ? { mobile } : {}),
     },
+    ...(peers ? { peers } : {}),
   };
 }
 
@@ -156,6 +258,7 @@ export function decodeLease(content: string): RemoteDeviceLease | null {
       : undefined);
 
   const primary = fallbackDesktop || mobileSlot!;
+  const peers = normalizePeers(parsed?.peers);
   return {
     version: 1,
     activeDeviceId: primary.deviceId,
@@ -169,6 +272,7 @@ export function decodeLease(content: string): RemoteDeviceLease | null {
       ...(fallbackDesktop ? { desktop: fallbackDesktop } : {}),
       ...(mobileSlot ? { mobile: mobileSlot } : {}),
     },
+    ...(peers ? { peers } : {}),
   };
 }
 

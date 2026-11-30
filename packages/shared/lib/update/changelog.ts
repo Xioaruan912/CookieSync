@@ -13,6 +13,19 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.15': {
+    version: '2.6.15',
+    summaryZh: '修复双机协同下总览拓扑图对端电脑偶尔显示「未接入」的问题：',
+    summaryEn: 'Fixed peer desktop sometimes showing as Waiting in the Overview topology graph:',
+    highlights: [
+      {
+        titleZh: '云端租约持久化历史协同设备（peers）',
+        titleEn: 'Persistent Peer History in Cloud Lease',
+        detailZh: 'CookieSync-lease-v1.json 在双机接班与推送时自动保留对端电脑记录，即使本机接管、推送覆盖或重装更新扩展，总览图仍准确显示对端电脑名称与待机状态。',
+        detailEn: 'Retains peer desktop metadata in CookieSync-lease-v1.json across takeovers, pushes, and extension reinstalls so your other PC stays visible.',
+      },
+    ],
+  },
   '2.6.14': {
     version: '2.6.14',
     summaryZh: '修复适配页多站点顶部裁切、非扫码站点按钮文案及 ChatGPT/iCloud/DeepSeek 登录态识别问题：',

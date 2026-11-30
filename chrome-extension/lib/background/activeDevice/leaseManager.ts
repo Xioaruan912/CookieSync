@@ -3,6 +3,7 @@ import {
   buildWebdavUrl,
   evaluateLeaseHandover,
   evaluateSlotFlap,
+  getLatestPeerDesktop,
   getLeaseSlot,
   readWebdavLease,
   writeWebdavLease,
@@ -41,6 +42,17 @@ function mobilePatchFromLease(lease: RemoteDeviceLease | null | undefined) {
     activeMobileDeviceId: mobile.deviceId,
     activeMobileDeviceName: mobile.deviceName,
     activeMobileLeaseAt: mobile.leaseAt,
+  };
+}
+
+function peerPatchFromLease(lease: RemoteDeviceLease | null | undefined, localDeviceId: string) {
+  const peer = getLatestPeerDesktop(lease, localDeviceId);
+  if (!peer) return {};
+  return {
+    lastPeerDeviceId: peer.deviceId,
+    lastPeerDeviceName: peer.deviceName,
+    lastPeerUaFamily: peer.userAgentFamily,
+    lastPeerSeenAt: peer.lastSeenAt || Date.now(),
   };
 }
 
@@ -159,6 +171,7 @@ export async function handleUserActivity(
         activeDeviceId: identity.deviceId,
         activeDeviceName: identity.deviceName,
         discardedTabsCount: 0,
+        ...peerPatchFromLease(remoteLease, identity.deviceId),
         ...mobilePatch,
       });
       await restoreStandbySwitchedTabs();
@@ -193,6 +206,7 @@ export async function handleUserActivity(
       await setRole('active', {
         activeDeviceId: claimedDesktop.deviceId,
         activeDeviceName: claimedDesktop.deviceName,
+        ...peerPatchFromLease(claimed.lease, identity.deviceId),
         ...mobilePatchFromLease(claimed.lease),
       });
       return { role: 'active', tookOver: false };
@@ -205,15 +219,14 @@ export async function handleUserActivity(
     const uaMismatch =
       !!remoteDesktop.userAgentFamily && !!localUaFamily && remoteDesktop.userAgentFamily !== localUaFamily;
 
-    const peerPatch =
-      fromOtherDevice
-        ? {
-            lastPeerDeviceId: remoteDesktop.deviceId,
-            lastPeerDeviceName: remoteDesktop.deviceName,
-            lastPeerUaFamily: remoteDesktop.userAgentFamily,
-            lastPeerSeenAt: remoteDesktop.leaseAt || Date.now(),
-          }
-        : {};
+    const peerPatch = fromOtherDevice
+      ? {
+          lastPeerDeviceId: remoteDesktop.deviceId,
+          lastPeerDeviceName: remoteDesktop.deviceName,
+          lastPeerUaFamily: remoteDesktop.userAgentFamily,
+          lastPeerSeenAt: remoteDesktop.leaseAt || Date.now(),
+        }
+      : peerPatchFromLease(remote, identity.deviceId);
 
     if (fromOtherDevice && trigger !== 'manual') {
       const flap = evaluateSlotFlap(recentTakeovers, Date.now());
@@ -370,6 +383,7 @@ export async function publishDataWriteLease(): Promise<void> {
       deviceRole: 'active',
       activeDeviceId: finalDesktop.deviceId,
       activeDeviceName: finalDesktop.deviceName,
+      ...peerPatchFromLease(written.lease, identity.deviceId),
       ...mobilePatchFromLease(written.lease),
     });
   } catch {
@@ -433,7 +447,12 @@ export async function checkIfLeaseLost(clearStaleQueue: () => Promise<void>): Pr
     const identity = await ensureDeviceMetadata();
     const { lease } = await readWebdavLease(config);
     lastOwnerCheckAt = Date.now();
-    await autoSyncStatusStorage.update(mobilePatchFromLease(lease)).catch(() => {});
+    await autoSyncStatusStorage
+      .update({
+        ...peerPatchFromLease(lease, identity.deviceId),
+        ...mobilePatchFromLease(lease),
+      })
+      .catch(() => {});
     const desktopSlot = getLeaseSlot(lease, 'desktop');
     if (desktopSlot && desktopSlot.deviceId !== identity.deviceId) {
       await autoSyncStatusStorage

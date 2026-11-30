@@ -368,3 +368,38 @@ test('dual-slot lease keeps desktop and mobile independent and guards against ra
   const second = evaluateSlotFlap(first.recent, 22000);
   assert.equal(second.cooldownUntil, 82000);
 });
+
+test('cloud lease retains peer desktop history across takeovers so standby PCs remain visible after reinstall', () => {
+  const { buildMergedLease, decodeLease, getLatestPeerDesktop } = require('../lib/webdav/lease.ts');
+  const office = {
+    deviceId: 'pc-office-1',
+    deviceName: '工位',
+    userAgentFamily: 'Chrome/Windows',
+    leaseAt: 10000,
+    epoch: 1,
+    dataRevision: 'rev-1',
+    lastDataWriteAt: 10000,
+  };
+  const dorm = {
+    deviceId: 'pc-dorm-2',
+    deviceName: '宿舍',
+    userAgentFamily: 'Chrome/Windows',
+    leaseAt: 20000,
+    epoch: 2,
+    dataRevision: 'rev-2',
+    lastDataWriteAt: 20000,
+  };
+  const afterOffice = buildMergedLease(null, 'desktop', office);
+  const afterDorm = buildMergedLease(afterOffice, 'desktop', dorm);
+  const decoded = decodeLease(JSON.stringify(afterDorm));
+
+  assert.equal(decoded.activeDeviceName, '宿舍');
+  const peerSeenByDorm = getLatestPeerDesktop(decoded, 'pc-dorm-2');
+  assert.equal(peerSeenByDorm?.deviceId, 'pc-office-1');
+  assert.equal(peerSeenByDorm?.deviceName, '工位');
+  assert.equal(peerSeenByDorm?.lastSeenAt, 10000);
+
+  const peerSeenByOffice = getLatestPeerDesktop(decoded, 'pc-office-1');
+  assert.equal(peerSeenByOffice?.deviceId, 'pc-dorm-2');
+  assert.equal(peerSeenByOffice?.deviceName, '宿舍');
+});
