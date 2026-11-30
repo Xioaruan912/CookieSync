@@ -13,6 +13,25 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.12': {
+    version: '2.6.12',
+    summaryZh: '新增 8 个高频 AI、开发效率与社区站点的专项适配与防降级保护：',
+    summaryEn: 'Added dedicated session protection & family sync for 8 popular AI, developer, and social sites:',
+    highlights: [
+      {
+        titleZh: 'AI 三巨头专项适配（ChatGPT / Claude / DeepSeek）',
+        titleEn: 'AI Trio Adaptation (ChatGPT / Claude / DeepSeek)',
+        detailZh: 'ChatGPT 与 Claude 加入内置白名单并开启核心凭证防降级与 1 秒快同步，DeepSeek 支持全子域家族同步。',
+        detailEn: 'Added ChatGPT & Claude to built-in allowlist with anti-downgrade guards and 1s fast sync; full subdomain sync for DeepSeek.',
+      },
+      {
+        titleZh: 'GitHub、Notion、知乎、微博与 X（Twitter）专项适配',
+        titleEn: 'GitHub, Notion, Zhihu, Weibo & X Adaptation',
+        detailZh: '全面补齐跨子域 Cookie 捕获、强 2FA/邮箱码防降级与 1 秒快同步；知乎同步支持只读在线用户名体检。',
+        detailEn: 'Added family-wide cookie capture, anti-downgrade guards, and fast sync; Zhihu also supports read-only live session checks.',
+      },
+    ],
+  },
   '2.6.11': {
     version: '2.6.11',
     summaryZh: '新增 iCloud（国际区与中国区）专项适配与全子域登录态同步：',

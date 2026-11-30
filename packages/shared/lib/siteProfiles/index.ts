@@ -17,13 +17,16 @@
  *   future change is a one-file edit.
  */
 import { profile115 } from './115';
+import { profileChatgpt, profileClaude, profileDeepseek } from './ai';
 import { profileAlipan } from './alipan';
 import { profileBaiduPan } from './baiduPan';
 import { profileBilibili } from './bilibili';
 import { profileCloud189 } from './cloud189';
 import { profileDouyin } from './douyin';
 import { profileIcloud, profileIcloudCn } from './icloud';
+import { profileGithub, profileNotion } from './productivity';
 import { profileQuark } from './quark';
+import { profileWeibo, profileX, profileZhihu } from './social';
 import { profileXiaohongshu } from './xiaohongshu';
 
 export interface SiteHealthCheckConfig {
@@ -321,7 +324,15 @@ export const siteProfiles: SiteProfile[] = [
   profileCloud189,
   profileIcloud,
   profileIcloudCn,
+  profileChatgpt,
+  profileClaude,
+  profileDeepseek,
+  profileGithub,
+  profileNotion,
   profileBilibili,
+  profileZhihu,
+  profileWeibo,
+  profileX,
   profileXiaohongshu,
   profileDouyin,
 ];

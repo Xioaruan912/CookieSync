@@ -75,6 +75,27 @@ test('xiaohongshu, douyin, and icloud verify login keys locally without a networ
     ).blocked,
     true,
   );
+  assert.equal(profiles.siteProfileFor('chatgpt.com').loginKeys[0], '__Secure-next-auth.session-token');
+  assert.equal(profiles.siteProfileFor('claude.ai').loginKeys[0], 'sessionKey');
+  assert.equal(profiles.siteProfileFor('chat.deepseek.com').domain, 'deepseek.com');
+  assert.deepEqual(profiles.siteProfileFor('gist.github.com').loginKeys, ['user_session', 'logged_in']);
+  assert.deepEqual(profiles.siteProfileFor('www.notion.so').loginKeys, ['token_v2']);
+  assert.deepEqual(profiles.siteProfileFor('s.weibo.com').loginKeys, ['SUB', 'SUBP']);
+  assert.deepEqual(profiles.siteProfileFor('x.com').loginKeys, ['auth_token', 'ct0']);
+});
+
+test('zhihu profile parses read-only /api/v4/me health responses cleanly', async () => {
+  const zhihu = profiles.siteProfileFor('zhuanlan.zhihu.com');
+  assert.equal(zhihu.domain, 'zhihu.com');
+  assert.deepEqual(zhihu.loginKeys, ['z_c0']);
+  globalThis.fetch = async () => reply({ id: 'u-123', name: '知乎测试号' }, 200);
+  const ok = await profiles.checkProfileHealth(zhihu);
+  assert.equal(ok.state, 'ok');
+  assert.equal(ok.userName, '知乎测试号');
+
+  globalThis.fetch = async () => reply({ error: { code: 100, message: '请先登录' } }, 401);
+  const invalid = await profiles.checkProfileHealth(zhihu);
+  assert.equal(invalid.state, 'invalid');
 });
 
 test('missingLoginKeys reports exactly the absent login cookies', () => {

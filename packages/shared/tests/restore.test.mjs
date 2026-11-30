@@ -47,7 +47,21 @@ test('arbitrary site discovery keeps www/ports stable and collects parent-path c
 });
 
 test('collects supported site families with exact domain boundaries', () => {
-  for (const root of ['xiaohongshu.com', 'douyin.com', '115.com', 'icloud.com', 'icloud.com.cn']) {
+  for (const root of [
+    'xiaohongshu.com',
+    'douyin.com',
+    '115.com',
+    'icloud.com',
+    'icloud.com.cn',
+    'chatgpt.com',
+    'claude.ai',
+    'deepseek.com',
+    'github.com',
+    'notion.so',
+    'zhihu.com',
+    'weibo.com',
+    'x.com',
+  ]) {
     assert.equal(syncCookieDomain(`www.${root}`), root);
     assert.ok(matchesSyncDomain(`www.${root}`, `passport.${root}`));
     assert.ok(!matchesSyncDomain(`www.${root}`, `evil${root}`));

@@ -1,6 +1,20 @@
 import type { ICookie } from '@sync-your-cookie/protobuf';
 
-const loginSites = ['xiaohongshu.com', 'douyin.com', '115.com', 'icloud.com', 'icloud.com.cn'];
+const loginSites = [
+  'xiaohongshu.com',
+  'douyin.com',
+  '115.com',
+  'icloud.com',
+  'icloud.com.cn',
+  'chatgpt.com',
+  'claude.ai',
+  'deepseek.com',
+  'github.com',
+  'notion.so',
+  'zhihu.com',
+  'weibo.com',
+  'x.com',
+];
 const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
 export const canonicalSiteHost = (host: string) => host.toLowerCase().replace(/^www\./, '');

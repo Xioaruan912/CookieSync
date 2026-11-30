@@ -1,7 +1,7 @@
 // A curated convenience list, not a traffic ranking or a guarantee of login compatibility.
 // Keep domain boundaries explicit; a listed root includes its own subdomains only.
 export const commonSiteGroups = {
-  社交: '小红书|xiaohongshu.com 抖音|douyin.com 快手|kuaishou.com 微博|weibo.com 知乎|zhihu.com 豆瓣|douban.com QQ|qq.com 微信|weixin.qq.com 即刻|okjike.com 百度贴吧|tieba.baidu.com',
+  社交: '小红书|xiaohongshu.com 抖音|douyin.com 快手|kuaishou.com 微博|weibo.com 知乎|zhihu.com 豆瓣|douban.com QQ|qq.com 微信|weixin.qq.com 即刻|okjike.com 百度贴吧|tieba.baidu.com X|x.com',
   视频: '哔哩哔哩|bilibili.com 爱奇艺|iqiyi.com 优酷|youku.com 芒果TV|mgtv.com 腾讯视频|v.qq.com 西瓜视频|ixigua.com 央视网|cctv.com 咪咕视频|miguvideo.com 搜狐视频|tv.sohu.com AcFun|acfun.cn',
   直播: '斗鱼|douyu.com 虎牙|huya.com 哔哩哔哩直播|live.bilibili.com CC直播|cc.163.com 六间房|6.cn 花椒|huajiao.com 映客|inke.cn 抖音直播|live.douyin.com 快手直播|live.kuaishou.com YY直播|yy.com',
   音频: '网易云音乐|music.163.com QQ音乐|y.qq.com 酷狗|kugou.com 酷我|kuwo.cn 喜马拉雅|ximalaya.com 小宇宙|xiaoyuzhoufm.com 荔枝|lizhi.fm 蜻蜓FM|qingting.fm 懒人听书|lrts.me 唱吧|changba.com',
@@ -19,7 +19,7 @@ export const commonSiteGroups = {
   编程学习:
     'CSDN|csdn.net 掘金|juejin.cn 博客园|cnblogs.com 开源中国|oschina.net 思否|segmentfault.com InfoQ|infoq.cn 力扣|leetcode.cn 牛客|nowcoder.com 菜鸟教程|runoob.com 洛谷|luogu.com.cn',
   人工智能:
-    'DeepSeek|deepseek.com 豆包|doubao.com Kimi|kimi.com 通义|tongyi.com 千问|qianwen.com 腾讯元宝|yuanbao.tencent.com 智谱清言|chatglm.cn 文心一言|yiyan.baidu.com 秘塔|metaso.cn 天工|tiangong.cn',
+    'ChatGPT|chatgpt.com Claude|claude.ai DeepSeek|deepseek.com 豆包|doubao.com Kimi|kimi.com 通义|tongyi.com 千问|qianwen.com 腾讯元宝|yuanbao.tencent.com 智谱清言|chatglm.cn 文心一言|yiyan.baidu.com 秘塔|metaso.cn 天工|tiangong.cn',
   设计: '站酷|zcool.com.cn 花瓣|huaban.com 优设|uisdc.com 稿定设计|gaoding.com 创客贴|chuangkit.com Canva可画|canva.cn 即时设计|js.design 墨刀|modao.cc 蓝湖|lanhuapp.com Figma|figma.com',
   办公: 'WPS|wps.cn 金山文档|kdocs.cn 飞书|feishu.cn 钉钉|dingtalk.com 语雀|yuque.com 石墨文档|shimo.im 腾讯文档|docs.qq.com 有道云笔记|note.youdao.com 印象笔记|yinxiang.com 幕布|mubu.com',
   协作: 'Notion|notion.so Trello|trello.com Teambition|teambition.com Worktile|worktile.com Tower|tower.im PingCode|pingcode.com 腾讯会议|meeting.tencent.com ProcessOn|processon.com 百度脑图|naotu.baidu.com 亿图|edrawsoft.cn',
