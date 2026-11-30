@@ -6,10 +6,15 @@ import {
   useLocale,
   useStorageSuspense,
 } from '@sync-your-cookie/shared';
+import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncStatusStorage';
+import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
+import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
+import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
+import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
 import { Button } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { ArrowUpRight, Heart, Loader2, RefreshCw, RotateCw, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Check, ClipboardCopy, Heart, Loader2, RefreshCw, RotateCw, ShieldCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -21,6 +26,46 @@ export function AboutSettings() {
   const currentVersion = chrome.runtime.getManifest().version;
   const update = useStorageSuspense(updateStatusStorage);
   const [checking, setChecking] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
+
+  const copyDiagnostics = async () => {
+    try {
+      const [syncStatus, settings, webdav, domains, health] = await Promise.all([
+        autoSyncStatusStorage.get(),
+        settingsStorage.get(),
+        webdavStorage.get(),
+        domainConfigStorage.get(),
+        siteHealthStorage.get(),
+      ]);
+      const expiredSites = Object.entries(health || {})
+        .filter(([, entry]) => entry?.state === 'invalid' || entry?.loginKeysMissing === true)
+        .map(([domain]) => domain);
+      const webdavProtocol = webdav.url?.trim().startsWith('https://')
+        ? 'https'
+        : webdav.url?.trim().startsWith('http://')
+          ? 'http'
+          : 'unconfigured';
+      const lines = [
+        `CookieSync Diagnostics (redacted)`,
+        `- Version: v${currentVersion}`,
+        `- Platform: ${navigator.platform || 'unknown'}`,
+        `- WebDAV: ${webdavProtocol}${webdav.allowUnsafeWrites ? ' (gateway-compat)' : ''}`,
+        `- Encryption: ${settings.encryptionEnabled ? 'AES-256-GCM' : 'off'}`,
+        `- Config Channel: ${settings.configChannel || 'chrome'}`,
+        `- Device Role: ${syncStatus.deviceRole || 'active'} (phase: ${syncStatus.phase || 'idle'})`,
+        `- Registered Sites: ${Object.keys(domains.domainMap || {}).length}`,
+        `- Pending Queue: ${syncStatus.pendingCount || 0}`,
+        `- Expired Adapted Sites: ${expiredSites.length ? expiredSites.join(', ') : 'none'}`,
+        `- Last Error: ${syncStatus.error || 'none'}`,
+      ];
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedDiag(true);
+      toast.success(t('已复制脱敏诊断摘要（不含任何密码或 Cookie）', 'Redacted diagnostics copied (zero credentials or cookies)'));
+      window.setTimeout(() => setCopiedDiag(false), 2000);
+    } catch {
+      toast.error(t('复制诊断信息失败', 'Failed to copy diagnostics'));
+    }
+  };
 
   const hasNewer = isUpdateForInstalledRelease(update.latestVersion);
   const isReady = update.state === 'ready' && hasNewer;
@@ -125,6 +170,10 @@ export function AboutSettings() {
                   </a>
                 </Button>
               ) : null}
+              <Button type="button" variant="outline" className="adapt-btn-outline" onClick={() => void copyDiagnostics()}>
+                {copiedDiag ? <Check size={14} aria-hidden="true" /> : <ClipboardCopy size={14} aria-hidden="true" />}
+                {copiedDiag ? t('已复制诊断信息', 'Copied') : t('复制诊断信息', 'Copy Diagnostics')}
+              </Button>
             </div>
 
             <p className="about-sub">

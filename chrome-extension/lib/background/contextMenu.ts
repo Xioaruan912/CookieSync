@@ -1,6 +1,9 @@
 import { extractDomainAndPort } from '@sync-your-cookie/shared';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { sitePolicyStorage } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
+import { setTransientBadgeSuccess } from './badgeController';
+import { captureAutomaticSync } from './sync/capture';
+import { injectBridgeIfAllowed } from './sync/pageBridge';
 
 const MENU_ID = 'openSidePanel';
 const ADD_CURRENT_SITE_ID = 'addCurrentSiteToSync';
@@ -46,6 +49,11 @@ export const initContextMenu = () => {
               sourceUrl: tab.url,
               ...(tab.favIconUrl ? { favIconUrl: tab.favIconUrl } : {}),
             });
+            setTransientBadgeSuccess(`已加入同步名单：${domain}`);
+            if (typeof tab.id === 'number') {
+              void injectBridgeIfAllowed(tab.id, tab.url);
+            }
+            void captureAutomaticSync(domain, undefined, true, true).catch(() => {});
           } catch {
             /* Ignore invalid or restricted pages. */
           }

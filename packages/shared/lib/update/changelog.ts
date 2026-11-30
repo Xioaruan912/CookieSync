@@ -13,6 +13,37 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.9': {
+    version: '2.6.9',
+    summaryZh: '本次更新聚焦高频操作的顺手度、排错效率与防呆提醒：',
+    summaryEn: 'This update sharpens everyday responsiveness, diagnostics, and guardrails:',
+    highlights: [
+      {
+        titleZh: '右键一键加入绿钩反馈 & 即时入队',
+        titleEn: 'Context-Menu ✓ Feedback & Instant Queue',
+        detailZh: '右键将当前网站加入同步名单后，图标闪亮绿色 ✓ 并自动把当前登录态加入首次上传队列。',
+        detailEn: 'Adding a site via right-click flashes a green ✓ badge and queues its session immediately.',
+      },
+      {
+        titleZh: 'WebDAV 人话排错诊断 & 未保存防丢',
+        titleEn: 'Human-Friendly WebDAV Diagnostics & Unsaved Guard',
+        detailZh: '401/403/404/412 及网络失败直接给出针对性排查建议；配置未保存时提供醒目标记与离开提醒。',
+        detailEn: 'Translates WebDAV errors into clear fixes and warns before leaving unsaved edits.',
+      },
+      {
+        titleZh: '从已打开标签页一键加名单 & 总览最近动态',
+        titleEn: 'Quick Add Open Tabs & Recent Activity Feed',
+        detailZh: '自定义名单可直接点选当前打开的网页加入；总览新增「动态」弹窗，按时间倒序查看推拉流水并直达站点。',
+        detailEn: 'One-click add unlisted open tabs and inspect the latest push/pull timeline in Overview.',
+      },
+      {
+        titleZh: '数字键 1–6 切页 & 一键复制脱敏诊断',
+        titleEn: '1–6 Section Shortcuts & Redacted Diagnostics',
+        detailZh: '设置页支持按 1–6 快速切换 6 大视图；关于页可一键复制不含密码与 Cookie 的诊断摘要。',
+        detailEn: 'Press 1–6 to jump across settings tabs and copy safe redacted diagnostics from About.',
+      },
+    ],
+  },
   '2.6.8': {
     version: '2.6.8',
     summaryZh: '本次更新全面升级了多端可视化、同步流畅度与日常快捷手感：',

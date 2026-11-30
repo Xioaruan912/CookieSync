@@ -2,6 +2,7 @@ import { useGSAP } from '@gsap/react';
 import { RuntimeMessageType, useLocale, useStorageSuspense, type OverviewRow } from '@sync-your-cookie/shared';
 import { accountStorage, isLegacyProvider } from '@sync-your-cookie/storage/lib/accountStorage';
 import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncStatusStorage';
+import { siteActivityStorage } from '@sync-your-cookie/storage/lib/siteActivityStorage';
 import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
 import { Button } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
@@ -11,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  History,
   Loader2,
   MoreHorizontal,
   RefreshCw,
@@ -36,13 +38,29 @@ const filters = [
 ] as const;
 type Filter = (typeof filters)[number][0];
 type Operation = { direction: TransferDirection; domain?: string };
-type Dialog = { kind: 'site'; domain: string } | { kind: 'bulk'; direction?: TransferDirection } | { kind: 'notice' };
+type Dialog =
+  | { kind: 'site'; domain: string }
+  | { kind: 'bulk'; direction?: TransferDirection }
+  | { kind: 'notice' }
+  | { kind: 'activity' };
 const narrowLayout = '(max-width: 820px), (max-height: 560px)';
+
+const relativeTime = (ts: number, isEn: boolean) => {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return isEn ? 'just now' : '刚刚';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return isEn ? `${diffMin}m ago` : `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return isEn ? `${diffHour}h ago` : `${diffHour} 小时前`;
+  const diffDay = Math.floor(diffHour / 24);
+  return isEn ? `${diffDay}d ago` : `${diffDay} 天前`;
+};
 
 export function OverviewPanel() {
   const { isEn, t } = useLocale();
   const account = useStorageSuspense(accountStorage);
   const status = useStorageSuspense(autoSyncStatusStorage);
+  const activity = useStorageSuspense(siteActivityStorage);
   const webdav = useStorageSuspense(webdavStorage);
   const connected =
     !isLegacyProvider(account) && !!webdav.url?.trim() && !!webdav.username?.trim() && !!webdav.password;
@@ -140,6 +158,24 @@ export function OverviewPanel() {
   const notices = Array.from(
     new Set([readError, data?.schemaWarning?.message, connected ? status.error : ''].filter(Boolean)),
   );
+  const recentActivity = (() => {
+    const events: { domain: string; kind: 'push' | 'pull'; at: number }[] = [];
+    for (const [domain, entry] of Object.entries(activity || {})) {
+      if (entry?.lastPushAt) events.push({ domain, kind: 'push', at: entry.lastPushAt });
+      if (entry?.lastPullAt) events.push({ domain, kind: 'pull', at: entry.lastPullAt });
+    }
+    return events.sort((a, b) => b.at - a.at).slice(0, 10);
+  })();
+  const jumpToSite = (targetDomain: string) => {
+    setDialog(undefined);
+    setFilter('all');
+    setQuery('');
+    const idx = sites.findIndex(site => site.domain === targetDomain);
+    if (idx >= 0) {
+      setPage(Math.floor(idx / pageSize));
+      setSelectedDomain(targetDomain);
+    }
+  };
   const blocked = !!operation || status.phase === 'taking-over' || status.deviceRole === 'taking-over';
 
   useLayoutEffect(() => {
@@ -337,6 +373,15 @@ export function OverviewPanel() {
               <button
                 type="button"
                 className="ov-text-btn"
+                onClick={() => setDialog({ kind: 'activity' })}
+                title={t('查看最近同步动态', 'View recent sync activity')}>
+                <History size={14} aria-hidden="true" />
+                <span>{t('动态', 'Activity')}</span>
+              </button>
+
+              <button
+                type="button"
+                className="ov-text-btn"
                 disabled={loading}
                 onClick={() => {
                   setLoading(true);
@@ -445,6 +490,37 @@ export function OverviewPanel() {
       {dialog?.kind === 'site' ? (
         <OverviewDialog title={t('站点详情', 'Site Details')} sheet onClose={() => setDialog(undefined)}>
           {modalSite ? renderDetails(modalSite) : <p>{t('该站点已从列表移除。', 'This site has been removed.')}</p>}
+        </OverviewDialog>
+      ) : null}
+
+      {dialog?.kind === 'activity' ? (
+        <OverviewDialog title={t('最近同步动态', 'Recent Sync Activity')} onClose={() => setDialog(undefined)}>
+          {recentActivity.length > 0 ? (
+            <ul className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+              {recentActivity.map(item => (
+                <li key={`${item.domain}-${item.kind}-${item.at}`}>
+                  <button
+                    type="button"
+                    onClick={() => jumpToSite(item.domain)}
+                    className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-xs transition hover:opacity-75">
+                    <span className="flex items-center gap-2 font-medium">
+                      {item.kind === 'push' ? (
+                        <ArrowUpFromLine size={13} className="text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                      ) : (
+                        <ArrowDownToLine size={13} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      )}
+                      <span>{item.domain}</span>
+                    </span>
+                    <span className="shrink-0 opacity-60">
+                      {item.kind === 'push' ? t('上传', 'Pushed') : t('拉取', 'Pulled')} · {relativeTime(item.at, isEn)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="overview-dialog-copy">{t('暂无最近的上传或拉取记录。', 'No recent push or pull activity yet.')}</p>
+          )}
         </OverviewDialog>
       ) : null}
 

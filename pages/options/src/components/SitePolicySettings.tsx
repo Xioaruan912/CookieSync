@@ -1,5 +1,5 @@
 import { useGSAP } from '@gsap/react';
-import { useLocale, useStorageSuspense } from '@sync-your-cookie/shared';
+import { extractDomainAndPort, useLocale, useStorageSuspense } from '@sync-your-cookie/shared';
 import { commonSites, isSiteAllowed } from '@sync-your-cookie/storage/lib/commonSites';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
@@ -28,6 +28,7 @@ export function SitePolicySettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [pendingRule, setPendingRule] = useState<{ host: string; enabled: boolean }>();
+  const [openTabHosts, setOpenTabHosts] = useState<string[]>([]);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const slideRef = useRef<HTMLDivElement>(null);
@@ -70,6 +71,39 @@ export function SitePolicySettings() {
   useEffect(() => {
     setPage(1);
   }, [search, category]);
+
+  useEffect(() => {
+    if (slide !== 'custom') return;
+    let active = true;
+    void chrome.tabs
+      ?.query({})
+      .then(async tabs => {
+        const seen = new Set<string>();
+        const candidates: string[] = [];
+        for (const tab of tabs) {
+          if (!tab.url || !/^https?:\/\//.test(tab.url) || tab.incognito) continue;
+          try {
+            const [host, port] = await extractDomainAndPort(tab.url);
+            const full = port ? `${host}:${port}` : host;
+            if (!full || seen.has(full)) continue;
+            seen.add(full);
+            candidates.push(full);
+          } catch {
+            /* Ignore unparseable URLs. */
+          }
+        }
+        if (active) setOpenTabHosts(candidates);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [slide]);
+
+  const suggestedTabHosts = useMemo(
+    () => openTabHosts.filter(host => !isSiteAllowed(host, rules)).slice(0, 8),
+    [openTabHosts, rules],
+  );
 
   useGSAP(
     () => {
@@ -262,6 +296,26 @@ export function SitePolicySettings() {
                     {t('添加网站', 'Add Site')}
                   </button>
                 </form>
+                {suggestedTabHosts.length > 0 ? (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wider opacity-60">
+                      {t('从当前已打开标签页一键添加', 'Quick add from open tabs')}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {suggestedTabHosts.map(host => (
+                        <button
+                          key={host}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void save(host, true)}
+                          className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-black/[0.03] px-2.5 py-1 text-xs font-medium transition hover:border-black/25 hover:bg-black/[0.07] dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/[0.12]">
+                          <Plus size={12} aria-hidden="true" />
+                          <span>{host}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="sites-col-right" aria-label={t('自定义网站', 'Custom sites')}>

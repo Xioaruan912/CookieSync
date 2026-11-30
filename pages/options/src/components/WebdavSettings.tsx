@@ -67,6 +67,47 @@ function hostOf(rawUrl: string): string {
   }
 }
 
+function diagnoseWebdavError(raw: string, rawUrl: string, isEn: boolean): string {
+  const lower = raw.toLowerCase();
+  const isJianguoyun = rawUrl.toLowerCase().includes('jianguoyun.com');
+  if (/\b401\b|unauthorized|auth/i.test(raw)) {
+    if (isJianguoyun) {
+      return isEn
+        ? `${raw} — Tip: Jianguoyun requires an App Password, not your account login password.`
+        : `${raw}（提示：坚果云请使用“应用密码”，而不是账号登录密码）`;
+    }
+    return isEn
+      ? `${raw} — Tip: Check your WebDAV username and password (use an app password if 2FA is enabled).`
+      : `${raw}（提示：请检查用户名与密码，开启两步验证的网盘需使用应用专用密码）`;
+  }
+  if (/\b403\b|forbidden/i.test(raw)) {
+    return isEn
+      ? `${raw} — Tip: This account lacks write/delete permission on the target directory.`
+      : `${raw}（提示：当前账号没有目标目录的读写/删除权限，请检查网盘权限设置）`;
+  }
+  if (/\b404\b|not found/i.test(raw)) {
+    return isEn
+      ? `${raw} — Tip: Remote folder not found. Check the WebDAV base URL and file path.`
+      : `${raw}（提示：远端目录不存在，请检查 WebDAV 地址末尾斜杠及文件路径）`;
+  }
+  if (/\b(405|412|501)\b|precondition|method not allowed/i.test(raw)) {
+    return isEn
+      ? `${raw} — Tip: For OpenList/AList gateways, enable Gateway Compatibility Mode in Options.`
+      : `${raw}（提示：OpenList / AList 网关请在「高级选项」中开启网关兼容模式）`;
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
+    return isEn
+      ? `${raw} — Tip: Cannot reach server. Check HTTPS certificate, port, proxy, or firewall.`
+      : `${raw}（提示：无法连接到服务器，请检查 HTTPS 证书、端口号、代理或防火墙设置）`;
+  }
+  if (lower.includes('timeout') || lower.includes('abort')) {
+    return isEn
+      ? `${raw} — Tip: Request timed out. Check network connectivity or proxy latency.`
+      : `${raw}（提示：连接超时，请检查网络或代理连通性后重试）`;
+  }
+  return raw;
+}
+
 export function WebdavSettings() {
   const { isEn, t } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -95,6 +136,16 @@ export function WebdavSettings() {
       setSyncConfig(cloud.enabled);
     }
   }, [saved, cloud.enabled, dirty]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   useEffect(() => {
     const read = () => {
@@ -242,7 +293,8 @@ export function WebdavSettings() {
         toast.success(msg);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('WebDAV 操作失败', 'WebDAV operation failed');
+      const rawMessage = error instanceof Error ? error.message : t('WebDAV 操作失败', 'WebDAV operation failed');
+      const message = diagnoseWebdavError(rawMessage, config.url, isEn);
       setProbePhase('error');
       setProbeMessage(message);
       toast.error(message);
@@ -351,6 +403,13 @@ export function WebdavSettings() {
                   <Button type="button" className="sbo-btn-primary" disabled={busy} onClick={() => void run(true)}>
                     {busyMode === 'save' ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
                     {busyMode === 'save' ? t('保存中…', 'Saving…') : t('保存并使用 WebDAV', 'Save & Use WebDAV')}
+                    {dirty && busyMode !== 'save' ? (
+                      <span
+                        className="ml-1.5 inline-block size-2 rounded-full bg-amber-400"
+                        title={t('有未保存的修改', 'Unsaved changes')}
+                        aria-hidden="true"
+                      />
+                    ) : null}
                   </Button>
                   <Button
                     type="button"

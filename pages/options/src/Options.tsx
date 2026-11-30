@@ -38,6 +38,30 @@ const Options = () => {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  useEffect(() => {
+    const sectionKeys = Object.keys(sections) as SectionKey[];
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key < '1' || event.key > '6') return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable ||
+        document.querySelector('[role="dialog"]')
+      ) {
+        return;
+      }
+      const next = sectionKeys[Number(event.key) - 1];
+      if (!next || next === section) return;
+      event.preventDefault();
+      window.location.hash = `#${next}`;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [section]);
+
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [section]);
