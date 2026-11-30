@@ -15,7 +15,7 @@ export const initContextMenu = () => {
     void chrome.runtime.lastError;
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: '打开 Cookie 同步管理',
+      title: chrome.i18n?.getMessage('contextOpenSidePanel') || '打开 Cookie 同步管理',
       contexts: ['all'],
     });
   });
@@ -24,7 +24,7 @@ export const initContextMenu = () => {
     void chrome.runtime.lastError;
     chrome.contextMenus.create({
       id: ADD_CURRENT_SITE_ID,
-      title: '一键加入当前网站到同步名单',
+      title: chrome.i18n?.getMessage('contextAddCurrentSite') || '一键加入当前网站到同步名单',
       contexts: ['page'],
     });
   });

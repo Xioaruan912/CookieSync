@@ -2,6 +2,7 @@ import { useGSAP } from '@gsap/react';
 import { RuntimeMessageType, useLocale, useStorageSuspense, type OverviewRow } from '@sync-your-cookie/shared';
 import { accountStorage, isLegacyProvider } from '@sync-your-cookie/storage/lib/accountStorage';
 import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncStatusStorage';
+import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { siteActivityStorage } from '@sync-your-cookie/storage/lib/siteActivityStorage';
 import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
 import { Button } from '@sync-your-cookie/ui';
@@ -115,10 +116,18 @@ export function OverviewPanel() {
       }, 120);
     };
     chrome.storage.local.onChanged.addListener(onLocalChange);
+    const unsubDomainConfig = domainConfigStorage.subscribe(() => {
+      if (debounce !== undefined) return;
+      debounce = window.setTimeout(() => {
+        debounce = undefined;
+        void load();
+      }, 120);
+    });
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(debounce);
       chrome.storage.local.onChanged.removeListener(onLocalChange);
+      unsubDomainConfig();
       requestNumber.current += 1;
     };
   }, [load]);

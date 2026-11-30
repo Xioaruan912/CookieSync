@@ -2,8 +2,9 @@ import { editRemotePreference } from '@sync-your-cookie/storage/lib/remotePrefer
 import { useLocale, useStorageSuspense } from '@sync-your-cookie/shared';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { Popover, PopoverContent, PopoverTrigger, Switch } from '@sync-your-cookie/ui';
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 
 interface SettingsPopoverProps {
   trigger: React.ReactNode;
@@ -16,6 +17,30 @@ export function SettingsPopover({ trigger }: SettingsPopoverProps) {
   const settingsInfo = useStorageSuspense(settingsStorage);
   const [tab, setTab] = useState<PopTab>('rhythm');
   const [openEye, setOpenEye] = useState(false);
+  const [copiedPw, setCopiedPw] = useState(false);
+
+  const generateStrongPassword = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    const next = Array.from(bytes, b => alphabet[b % alphabet.length]).join('');
+    void settingsStorage.update({ encryptionPassword: next });
+    setOpenEye(true);
+    toast.success(t('已生成 20 位高强度加密密码，请同步到其他设备', 'Generated 20-char strong password — use the same on all devices'));
+  };
+
+  const copyEncryptionPassword = async () => {
+    const value = settingsInfo.encryptionPassword || '';
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedPw(true);
+      toast.success(t('已复制加密密码', 'Encryption password copied'));
+      window.setTimeout(() => setCopiedPw(false), 1800);
+    } catch {
+      toast.error(t('复制失败', 'Copy failed'));
+    }
+  };
 
   const handleCheckChange = (
     checked: boolean,
@@ -261,9 +286,29 @@ export function SettingsPopover({ trigger }: SettingsPopoverProps) {
 
               {settingsInfo.encryptionEnabled && settingsInfo.protobufEncoding ? (
                 <div className="pt-2">
-                  <label htmlFor="encryptionPassword" className="sbo-pop-desc block">
-                    {t('加密密码（两台电脑需设置一致）', 'Encryption Password (must match across devices)')}
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="encryptionPassword" className="sbo-pop-desc block">
+                      {t('加密密码（两台电脑需设置一致）', 'Encryption Password (must match across devices)')}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={generateStrongPassword}
+                        className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-medium transition hover:border-black/30 dark:border-white/15 dark:hover:border-white/35">
+                        <KeyRound size={11} aria-hidden="true" />
+                        {t('随机生成', 'Generate')}
+                      </button>
+                      {settingsInfo.encryptionPassword ? (
+                        <button
+                          type="button"
+                          onClick={() => void copyEncryptionPassword()}
+                          className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-medium transition hover:border-black/30 dark:border-white/15 dark:hover:border-white/35">
+                          {copiedPw ? <Check size={11} aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}
+                          {copiedPw ? t('已复制', 'Copied') : t('复制', 'Copy')}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                   <div className="sbo-pop-pw-wrap">
                     <input
                       type={openEye ? 'text' : 'password'}
@@ -281,6 +326,11 @@ export function SettingsPopover({ trigger }: SettingsPopoverProps) {
                       {openEye ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  {!settingsInfo.encryptionPassword?.trim() ? (
+                    <p className="mt-1.5 text-[11.5px] font-medium text-amber-600 dark:text-amber-400" role="alert">
+                      {t('密码为空时加密不会生效，请填写密码或点击「随机生成」。', 'Encryption is inactive while password is empty. Enter one or click Generate.')}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p className="sbo-pop-note">

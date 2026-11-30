@@ -13,6 +13,37 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.10': {
+    version: '2.6.10',
+    summaryZh: '本次更新面向 Chrome 应用商店正式上架做了全面细节打磨与闭环完善：',
+    summaryEn: 'This update polishes Chrome Web Store readiness, bilingual consistency, and key UX loops:',
+    highlights: [
+      {
+        titleZh: '版本检测严格以 Chrome 应用商店为准',
+        titleEn: 'Store-Only Update Detection',
+        detailZh: '仅在应用商店正式推送新版本时提示更新，不再因 GitHub 提前发布而误报。',
+        detailEn: 'Only reports updates live on the Chrome Web Store, eliminating premature GitHub tag alerts.',
+      },
+      {
+        titleZh: 'Popup 跨站失效提醒闭环 & 加密强口令防呆',
+        titleEn: 'Cross-Site Expiry Alerts & Encryption Guardrails',
+        detailZh: '任意适配站掉登录时在任意网页点开弹窗均可一眼看到并直达修复；加密空密码提醒并支持一键生成 20 位强口令。',
+        detailEn: 'Surface expired adapted sites from any tab in Popup; warn on empty encryption passwords with one-click 20-char generator.',
+      },
+      {
+        titleZh: '侧边栏、右键菜单与快捷键全量双语化',
+        titleEn: 'Full Bilingual SidePanel, Menus & Shortcuts',
+        detailZh: '补齐侧边栏、右键菜单、快捷键描述及隐私政策的中英双语支持，并优化更新弹窗高度与留白。',
+        detailEn: 'Completed EN/ZH support across SidePanel, context menus, shortcuts, and Privacy Policy, with refined modal spacing.',
+      },
+      {
+        titleZh: '总览详情页一键暂停 / 恢复自动同步',
+        titleEn: 'Per-Site Auto Toggles in Overview',
+        detailZh: '在总览右侧详情即可直接开关单个网站的自动推送与拉取，无需切换页面。',
+        detailEn: 'Toggle auto-push and auto-pull directly from the Overview site inspector.',
+      },
+    ],
+  },
   '2.6.9': {
     version: '2.6.9',
     summaryZh: '本次更新聚焦高频操作的顺手度、排错效率与防呆提醒：',
@@ -52,7 +83,7 @@ export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
       {
         titleZh: '总览页「设备同步关系图」与键盘导航',
         titleEn: 'Device Sync Topology Graph & Keyboard Nav',
-        detailZh: '一眼看清本机、WebDAV、对端电脑与手机槽位关系；支持 `/` 搜索、`←/→` 翻页与 `↑/↓` 选站。',
+        detailZh: '一眼看清本机、WebDAV、对端电脑与手机槽位关系；支持 / 搜索、←/→ 翻页与 ↑/↓ 选站。',
         detailEn: 'See local PC, WebDAV hub, peer desktop, and mobile slot roles; navigate with /, ←/→, and ↑/↓.',
       },
       {

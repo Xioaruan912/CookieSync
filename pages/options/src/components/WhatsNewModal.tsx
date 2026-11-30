@@ -38,32 +38,32 @@ export function WhatsNewModal() {
 
     return (
       <OverviewDialog title={t('欢迎使用 CookieSync', 'Welcome to CookieSync')} onClose={dismissWelcome}>
-        <div className="grid gap-3.5">
+        <div className="flex flex-col gap-3">
           <p className="m-0 text-[13px] leading-relaxed text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
             {t('30 秒完成配置，开启多端无缝登录态同步：', 'Get set up in 30 seconds for seamless multi-device session sync:')}
           </p>
-          <ul className="m-0 grid list-none gap-2.5 p-0">
+          <ul className="m-0 grid max-h-[48vh] list-none gap-2 overflow-y-auto p-0 pr-0.5">
             {steps.map(step => (
               <li
                 key={step.title}
-                className="flex items-start gap-2.5 rounded-xl border border-[var(--sbo-line,hsl(var(--border)))] px-3 py-2.5">
+                className="flex items-start gap-2.5 rounded-xl border border-[var(--sbo-line,hsl(var(--border)))] px-3 py-2">
                 <CheckCircle2
                   size={15}
                   className="mt-0.5 shrink-0 text-[var(--sbo-accent,#6f8dff)]"
                   aria-hidden="true"
                 />
                 <div className="grid gap-0.5">
-                  <strong className="text-[13.5px] font-medium leading-snug text-[var(--sbo-ink,hsl(var(--foreground)))]">
+                  <strong className="text-[13px] font-medium leading-snug text-[var(--sbo-ink,hsl(var(--foreground)))]">
                     {step.title}
                   </strong>
-                  <span className="text-[12.5px] leading-relaxed text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
+                  <span className="text-[12px] leading-relaxed text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
                     {step.detail}
                   </span>
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-end pt-1">
+          <div className="flex items-center justify-end border-t border-[var(--sbo-line,hsl(var(--border)))] pt-3">
             <Button type="button" size="sm" className="ov-btn-primary" data-initial-focus onClick={dismissWelcome}>
               {t('开始配置', 'Get Started')}
             </Button>
@@ -91,7 +91,7 @@ export function WhatsNewModal() {
     <OverviewDialog
       title={t(`CookieSync 已更新至 v${version}`, `Updated to CookieSync v${version}`)}
       onClose={dismiss}>
-      <div className="grid gap-3.5">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
           <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--sbo-accent,#6f8dff)_14%,transparent)] px-2.5 py-0.5 font-medium text-[var(--sbo-accent,#6f8dff)]">
             <Sparkles size={12} aria-hidden="true" />
@@ -100,21 +100,21 @@ export function WhatsNewModal() {
           <span>{isEn ? note.summaryEn : note.summaryZh}</span>
         </div>
 
-        <ul className="m-0 grid list-none gap-2.5 p-0">
+        <ul className="m-0 grid max-h-[48vh] list-none gap-2 overflow-y-auto p-0 pr-0.5">
           {note.highlights.map(item => (
             <li
               key={item.titleEn}
-              className="flex items-start gap-2.5 rounded-xl border border-[var(--sbo-line,hsl(var(--border)))] px-3 py-2.5">
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--sbo-line,hsl(var(--border)))] px-3 py-2">
               <CheckCircle2
                 size={15}
                 className="mt-0.5 shrink-0 text-[var(--sbo-ok,#16a34a)]"
                 aria-hidden="true"
               />
               <div className="grid gap-0.5">
-                <strong className="text-[13.5px] font-medium leading-snug text-[var(--sbo-ink,hsl(var(--foreground)))]">
+                <strong className="text-[13px] font-medium leading-snug text-[var(--sbo-ink,hsl(var(--foreground)))]">
                   {isEn ? item.titleEn : item.titleZh}
                 </strong>
-                <span className="text-[12.5px] leading-relaxed text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
+                <span className="text-[12px] leading-relaxed text-[var(--sbo-muted,hsl(var(--muted-foreground)))]">
                   {isEn ? item.detailEn : item.detailZh}
                 </span>
               </div>
@@ -122,7 +122,7 @@ export function WhatsNewModal() {
           ))}
         </ul>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--sbo-line,hsl(var(--border)))] pt-3">
           <Button type="button" size="sm" variant="outline" className="ov-btn-outline" asChild>
             <a href={releasesPageUrl} target="_blank" rel="noreferrer">
               {t('完整日志', 'Release Notes')}

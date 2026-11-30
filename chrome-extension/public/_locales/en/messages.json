@@ -4,5 +4,17 @@
   },
   "extensionDescription": {
     "message": "Sync Cookies, LocalStorage, and IndexedDB across your browsers via your private WebDAV server."
+  },
+  "contextOpenSidePanel": {
+    "message": "Open CookieSync Manager"
+  },
+  "contextAddCurrentSite": {
+    "message": "Add current site to CookieSync"
+  },
+  "cmdPushCurrentSite": {
+    "message": "Push current site to cloud"
+  },
+  "cmdPullCurrentSite": {
+    "message": "Pull current site from cloud"
   }
 }

@@ -1,6 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import { useLocale, type OverviewRow } from '@sync-your-cookie/shared';
-import { Button } from '@sync-your-cookie/ui';
+import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
+import { Button, Switch } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
 import { ArrowDownToLine, ArrowUpFromLine, Loader2, QrCode } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -150,6 +151,37 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
         : [
             [t('同步状态', 'Sync status'), <SiteState site={site} connected={connected} />],
             [t('同步方向', 'Sync mode'), rulesLabel(site, isEn)],
+            ...(site.listed
+              ? [
+                  [
+                    t('自动开关', 'Auto toggles'),
+                    <span key="auto-toggles" className="inline-flex items-center gap-3">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
+                        <span>{t('推送', 'Push')}</span>
+                        <Switch
+                          className="scale-75 origin-right"
+                          checked={site.autoPush}
+                          aria-label={t(`${site.domain} 自动推送`, `${site.domain} auto push`)}
+                          onCheckedChange={checked =>
+                            void domainConfigStorage.toggleAutoPushState(site.domain, checked)
+                          }
+                        />
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
+                        <span>{t('拉取', 'Pull')}</span>
+                        <Switch
+                          className="scale-75 origin-right"
+                          checked={site.autoPull}
+                          aria-label={t(`${site.domain} 自动拉取`, `${site.domain} auto pull`)}
+                          onCheckedChange={checked =>
+                            void domainConfigStorage.toggleAutoPullState(site.domain, checked)
+                          }
+                        />
+                      </label>
+                    </span>,
+                  ],
+                ]
+              : []),
             [t('最近同步', 'Last sync'), displayDate(isEn, Math.max(site.lastPushAt || 0, site.lastPullAt || 0))],
             ...(site.health
               ? [

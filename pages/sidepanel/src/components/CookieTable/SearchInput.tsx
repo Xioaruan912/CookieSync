@@ -1,7 +1,9 @@
+import { useLocale } from '@sync-your-cookie/shared';
 import { Search, X } from 'lucide-react';
 import { useState } from 'react';
 
 export function SearchInput({ onEnter, label }: { onEnter: (value: string) => void; label: string }) {
+  const { t } = useLocale();
   const [value, setValue] = useState('');
   const update = (next: string) => {
     setValue(next);
@@ -25,7 +27,7 @@ export function SearchInput({ onEnter, label }: { onEnter: (value: string) => vo
       {value && (
         <button
           type="button"
-          aria-label="清除搜索"
+          aria-label={t('清除搜索', 'Clear search')}
           onClick={() => update('')}
           className="sp-icon-link absolute right-0">
           <X size={14} aria-hidden />

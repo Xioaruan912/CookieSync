@@ -3,6 +3,18 @@
     "message": "CookieSync · 登录状态同步"
   },
   "extensionDescription": {
-    "message": "通过 WebDAV 同步 Cookie 与 LocalStorage；配置可随 Chrome 账号或 WebDAV 传递。"
+    "message": "通过私人 WebDAV 同步 Cookie、LocalStorage 与 IndexedDB，支持端到端加密与双机自动交接。"
+  },
+  "contextOpenSidePanel": {
+    "message": "打开 Cookie 同步管理"
+  },
+  "contextAddCurrentSite": {
+    "message": "一键加入当前网站到同步名单"
+  },
+  "cmdPushCurrentSite": {
+    "message": "立即推送当前网站到云端"
+  },
+  "cmdPullCurrentSite": {
+    "message": "立即从云端拉取当前网站"
   }
 }

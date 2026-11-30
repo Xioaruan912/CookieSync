@@ -53,11 +53,11 @@ const manifest = Object.assign(
     commands: {
       'push-current-site': {
         suggested_key: { default: 'Alt+Shift+U' },
-        description: 'Push current site to cloud',
+        description: '__MSG_cmdPushCurrentSite__',
       },
       'pull-current-site': {
         suggested_key: { default: 'Alt+Shift+D' },
-        description: 'Pull current site from cloud',
+        description: '__MSG_cmdPullCurrentSite__',
       },
     },
     icons: {

@@ -1,6 +1,6 @@
 import { syncFeedbackStorage } from '@sync-your-cookie/storage/lib/syncFeedbackStorage';
 import { useEffect, useState } from 'react';
-import { getTabsByHost, refreshCookiesUsingMessage, useStorageSuspense } from '@sync-your-cookie/shared';
+import { getTabsByHost, refreshCookiesUsingMessage, useLocale, useStorageSuspense } from '@sync-your-cookie/shared';
 import {
   DataTable,
   DropdownMenu,
@@ -47,6 +47,7 @@ export type CookieItem = {
 };
 
 const CookieTable = () => {
+  const { t } = useLocale();
   const domainConfig = useStorageSuspense(domainConfigStorage);
   const domainStatus = useStorageSuspense(domainStatusStorage);
   const cookieMap = useStorageSuspense(cookieStorage);
@@ -61,7 +62,9 @@ const CookieTable = () => {
       await refreshCookiesUsingMessage();
     } catch (error) {
       setReadError(
-        (error as { msg?: string; message?: string })?.msg || (error as Error)?.message || '远程列表读取失败',
+        (error as { msg?: string; message?: string })?.msg ||
+          (error as Error)?.message ||
+          t('远程列表读取失败', 'Failed to load remote list'),
       );
     } finally {
       setRefreshing(false);
@@ -152,26 +155,26 @@ const CookieTable = () => {
   return (
     <div className="flex h-full flex-col">
       <header className="sp-header">
-        <h2 className="sp-title">同步管理</h2>
+        <h2 className="sp-title">{t('同步管理', 'Sync Manager')}</h2>
         <button
           type="button"
           className="sp-pill-btn"
           onClick={() => void refresh()}
           disabled={refreshing || domainStatus.pushing}>
           <RotateCw size={13} className={refreshing ? 'animate-spin' : ''} aria-hidden />
-          {refreshing ? '读取中…' : '刷新远程'}
+          {refreshing ? t('读取中…', 'Loading…') : t('刷新远程', 'Refresh Cloud')}
         </button>
       </header>
 
       {feedback.lastPush && !feedback.lastPush.ok ? (
         <div role="alert" className="sp-alert">
-          最近推送未成功（{feedback.lastPush.host}）：{feedback.lastPush.message}
+          {t(`最近推送未成功（${feedback.lastPush.host}）：${feedback.lastPush.message}`, `Last push failed (${feedback.lastPush.host}): ${feedback.lastPush.message}`)}
         </div>
       ) : null}
 
       {readError ? (
         <p role="alert" className="sp-alert">
-          远程列表未加载：{readError}
+          {t(`远程列表未加载：${readError}`, `Cloud list unavailable: ${readError}`)}
         </p>
       ) : null}
 
@@ -181,7 +184,11 @@ const CookieTable = () => {
             <div className="flex h-full flex-col">
               <div className="sp-detail-head">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <button type="button" className="sp-back-btn" onClick={() => handleBack()} aria-label="返回列表">
+                  <button
+                    type="button"
+                    className="sp-back-btn"
+                    onClick={() => handleBack()}
+                    aria-label={t('返回列表', 'Back to list')}>
                     <ChevronLeft size={15} aria-hidden />
                   </button>
                   <a
@@ -199,7 +206,7 @@ const CookieTable = () => {
                     className="sp-mode-pill"
                     aria-pressed={localStorageMode}
                     onClick={() => setLocalStorageMode(!localStorageMode)}>
-                    {localStorageMode ? '查看 Cookie' : '查看存储'}
+                    {localStorageMode ? t('查看 Cookie', 'View Cookies') : t('查看存储', 'View Storage')}
                   </button>
                 ) : null}
               </div>
@@ -207,7 +214,7 @@ const CookieTable = () => {
                 <SearchInput
                   key={selectedDomain}
                   onEnter={handleSearch}
-                  label={localStorageMode ? '搜索存储项…' : '搜索 Cookie…'}
+                  label={localStorageMode ? t('搜索存储项…', 'Search storage…') : t('搜索 Cookie…', 'Search cookies…')}
                 />
               </div>
               <div className="sp-list">
@@ -222,7 +229,7 @@ const CookieTable = () => {
             <div className="flex h-full flex-col">
               <dl className="sp-metrics">
                 <div className="sp-metric">
-                  <dt>网站</dt>
+                  <dt>{t('网站', 'Sites')}</dt>
                   <dd>{domainList.length}</dd>
                 </div>
                 <div className="sp-metric">
@@ -230,23 +237,25 @@ const CookieTable = () => {
                   <dd>{totalCookieItem}</dd>
                 </div>
                 <div className="sp-metric">
-                  <dt>存储项</dt>
+                  <dt>{t('存储项', 'Storage')}</dt>
                   <dd>{totalLocalStorageItem}</dd>
                 </div>
               </dl>
 
               <div className="sp-search-wrap">
-                <SearchInput key="sites" onEnter={handleSearch} label="搜索网站域名…" />
+                <SearchInput key="sites" onEnter={handleSearch} label={t('搜索网站域名…', 'Search domains…')} />
               </div>
 
               <div className="sp-list">
                 {!domainList.length && !refreshing ? (
                   <p className="sp-empty">
-                    {readError ? '暂时无法确认远程网站数量，请检查设置后刷新。' : '当前列表暂无网站数据。'}
+                    {readError
+                      ? t('暂时无法确认远程网站数量，请检查设置后刷新。', 'Could not load remote sites. Check settings and refresh.')
+                      : t('当前列表暂无网站数据。', 'No synced sites yet.')}
                   </p>
                 ) : domainList.length > 0 && visibleSites.length === 0 ? (
                   <p role="status" className="sp-empty">
-                    没有匹配的网站
+                    {t('没有匹配的网站', 'No matching sites')}
                   </p>
                 ) : (
                   visibleSites.map((row, idx) => {
@@ -275,13 +284,16 @@ const CookieTable = () => {
                               href={href}
                               target="_blank"
                               rel="noreferrer"
-                              aria-label={`打开 ${row.host}`}
+                              aria-label={t(`打开 ${row.host}`, `Open ${row.host}`)}
                               className="sp-icon-link">
                               <ArrowUpRight size={14} aria-hidden />
                             </a>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <button type="button" className="sp-icon-link" aria-label={`更多操作 ${row.host}`}>
+                                <button
+                                  type="button"
+                                  className="sp-icon-link"
+                                  aria-label={t(`更多操作 ${row.host}`, `More actions for ${row.host}`)}>
                                   <Ellipsis size={15} aria-hidden />
                                 </button>
                               </DropdownMenuTrigger>
@@ -297,7 +309,7 @@ const CookieTable = () => {
                                   ) : (
                                     <CloudUpload size={15} className="mr-2" />
                                   )}
-                                  推送到云端
+                                  {t('推送到云端', 'Push to Cloud')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   className="cursor-pointer"
@@ -308,22 +320,22 @@ const CookieTable = () => {
                                   ) : (
                                     <CloudDownload size={15} className="mr-2" />
                                   )}
-                                  拉取到本机
+                                  {t('拉取到本机', 'Pull to Device')}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem className="cursor-pointer" onClick={() => handleViewCookies(row.host)}>
                                   <TableIcon size={15} className="mr-2" />
-                                  查看详情
+                                  {t('查看详情', 'Inspect')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="cursor-pointer" onClick={() => handleCopy(row.host)}>
                                   <Copy size={15} className="mr-2" />
-                                  复制 Cookie
+                                  {t('复制 Cookie', 'Copy Cookies')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   className="cursor-pointer"
                                   onClick={() => handleCopy(row.host, true)}>
                                   <ClipboardList size={15} className="mr-2" />
-                                  复制为 JSON
+                                  {t('复制为 JSON', 'Copy as JSON')}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
@@ -331,7 +343,7 @@ const CookieTable = () => {
                                   className="cursor-pointer text-destructive"
                                   onClick={() => handleDelete(row)}>
                                   <Trash size={15} className="mr-2" />
-                                  删除云端记录
+                                  {t('删除云端记录', 'Delete Cloud Copy')}
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -340,28 +352,28 @@ const CookieTable = () => {
 
                         <div className="sp-site-bottom">
                           <span className="sp-site-counts">
-                            {row.cookieCount} Cookie · {row.storageCount} 存储
+                            {row.cookieCount} Cookie · {row.storageCount} {t('存储', 'storage')}
                           </span>
                           <div className="sp-site-toggles">
                             <label className="sp-mini-switch">
-                              <span>推送</span>
+                              <span>{t('推送', 'Push')}</span>
                               <Switch
                                 className="scale-75 origin-right"
                                 id={`autoPush-${row.host}`}
                                 checked={row.autoPush}
-                                aria-label={`${row.host} 自动推送`}
+                                aria-label={t(`${row.host} 自动推送`, `${row.host} auto push`)}
                                 onCheckedChange={checked =>
                                   void domainConfigStorage.toggleAutoPushState(row.host, checked)
                                 }
                               />
                             </label>
                             <label className="sp-mini-switch">
-                              <span>拉取</span>
+                              <span>{t('拉取', 'Pull')}</span>
                               <Switch
                                 className="scale-75 origin-right"
                                 id={`autoPull-${row.host}`}
                                 checked={row.autoPull}
-                                aria-label={`${row.host} 自动拉取`}
+                                aria-label={t(`${row.host} 自动拉取`, `${row.host} auto pull`)}
                                 onCheckedChange={checked =>
                                   void domainConfigStorage.toggleAutoPullState(row.host, checked)
                                 }

@@ -138,6 +138,12 @@ const Popup = () => {
             : t('未检查', 'Unchecked')
     : '';
   const healthBad = healthEntry?.state === 'invalid' || healthEntry?.loginKeysMissing === true;
+  const otherExpiredDomains = Object.entries(health || {})
+    .filter(
+      ([host, entry]) =>
+        host !== healthProfile?.domain && (entry?.state === 'invalid' || entry?.loginKeysMissing === true),
+    )
+    .map(([host]) => host);
   const background = settings.backgroundSync !== false;
   const registered = !!config.domainMap[domain];
   const autoPush = domainItemConfig.autoPush !== false;
@@ -517,6 +523,27 @@ const Popup = () => {
             ) : null}
           </span>
         </div>
+      ) : null}
+
+      {otherExpiredDomains.length > 0 ? (
+        <button
+          type="button"
+          className="cc-link-row"
+          data-state="warn"
+          onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })}>
+          <span className="flex min-w-0 items-center gap-2">
+            <ShieldAlert size={14} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {otherExpiredDomains.length === 1
+                ? t(`${otherExpiredDomains[0]} 登录已失效`, `${otherExpiredDomains[0]} session expired`)
+                : t(
+                    `${otherExpiredDomains[0]} 等 ${otherExpiredDomains.length} 站登录已失效`,
+                    `${otherExpiredDomains[0]} +${otherExpiredDomains.length - 1} expired`,
+                  )}
+            </span>
+          </span>
+          <span className="shrink-0 font-semibold">{t('去修复 →', 'Fix →')}</span>
+        </button>
       ) : null}
 
       {(update.state === 'available' || update.state === 'ready') &&

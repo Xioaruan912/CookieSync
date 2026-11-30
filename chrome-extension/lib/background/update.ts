@@ -1,5 +1,5 @@
 import { RuntimeMessageType } from '@sync-your-cookie/shared';
-import { checkLatestRelease, isUpdateForInstalledRelease } from '@sync-your-cookie/shared/lib/update';
+import { isUpdateForInstalledRelease } from '@sync-your-cookie/shared/lib/update';
 import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
 import { registerExtensionHandler } from './router';
 
@@ -7,11 +7,10 @@ const alarmName = 'cookiesync-update-check';
 const alarmPeriodMinutes = 720;
 
 /**
- * Chrome Web Store compliant update check:
- * 1. Uses Chrome's native `requestUpdateCheck()` so Web Store installs detect
- *    and stage updates through Google's own pipeline (`onUpdateAvailable`).
- * 2. Falls back to read-only GitHub release version metadata (never downloads
- *    or executes off-store code) to surface update availability notices.
+ * Chrome Web Store update check:
+ * Strictly follows Chrome's native `requestUpdateCheck()` / `onUpdateAvailable`
+ * pipeline so users only see updates that are actually live on the Web Store
+ * (never reports GitHub tags before store review publishes them).
  */
 async function requestChromeStoreCheck(): Promise<'update_available' | 'no_update' | 'throttled' | 'unsupported'> {
   if (typeof chrome.runtime?.requestUpdateCheck !== 'function') return 'unsupported';
@@ -45,11 +44,25 @@ async function requestChromeStoreCheck(): Promise<'update_available' | 'no_updat
 export async function runUpdateCheck(): Promise<void> {
   const storeStatus = await requestChromeStoreCheck();
   if (storeStatus === 'update_available') return;
-  try {
-    await checkLatestRelease();
-  } catch {
-    /* checkLatestRelease already records network/parse status quietly. */
+  const current = chrome.runtime.getManifest().version;
+  const existing = await updateStatusStorage.get();
+  if (storeStatus === 'throttled') {
+    await updateStatusStorage.update({ checkedAt: Date.now(), error: '' }).catch(() => {});
+    return;
   }
+  // Keep a staged `ready` update from `onUpdateAvailable`; otherwise clear any stale offer.
+  if (existing.state === 'ready' && isUpdateForInstalledRelease(existing.latestVersion)) {
+    await updateStatusStorage.update({ checkedAt: Date.now(), error: '' }).catch(() => {});
+    return;
+  }
+  await updateStatusStorage
+    .update({
+      state: 'idle',
+      latestVersion: current,
+      checkedAt: Date.now(),
+      error: '',
+    })
+    .catch(() => {});
 }
 
 export function initUpdateChecks() {
