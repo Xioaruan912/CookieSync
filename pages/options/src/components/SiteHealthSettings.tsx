@@ -12,7 +12,7 @@ import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { siteHealthStorage, type SiteHealthEntry } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { Button, Label, Switch } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { Loader2, QrCode, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -35,6 +35,7 @@ const resolveDotState = (profile: SiteProfile, entry?: SiteHealthEntry, isChecki
   if (isChecking) return 'checking';
   if (!entry?.checkedAt) return undefined;
   if (profile.healthCheck) return entry.state;
+  if (!profile.loginKeys.length) return entry.state;
   return entry.loginKeysMissing ? 'invalid' : 'ok';
 };
 
@@ -43,6 +44,11 @@ const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry,
     return isEn ? 'Verifying session…' : '正在验证登录状态…';
   }
   if (!profile.healthCheck) {
+    if (!profile.loginKeys.length) {
+      if (entry?.state === 'ok') return isEn ? 'Local Cookies Found' : '本机已有会话 Cookie';
+      if (entry?.state === 'invalid') return isEn ? 'No Local Cookies' : '本机未检测到 Cookie';
+      return isEn ? 'Not Verified Yet' : '尚未验证';
+    }
     if (entry?.loginKeysMissing) return isEn ? 'Missing Core Cookies' : '缺少核心凭证';
     if (entry?.checkedAt) return isEn ? 'Local Cookies Complete' : '本机凭证齐全';
     return isEn ? 'Not Verified Yet' : '尚未验证';
@@ -67,6 +73,7 @@ const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry,
 export function SiteHealthSettings() {
   const { isEn, t } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const slideDir = useRef(0);
   const health = useStorageSuspense(siteHealthStorage);
   const settings = useStorageSuspense(settingsStorage);
@@ -183,6 +190,22 @@ export function SiteHealthSettings() {
   const verify = (domain: string) => verifyDomains([domain]);
   const verifyAll = () => verifyDomains(trackedProfiles.map(profile => profile.domain));
 
+  const selectProfile = useCallback(
+    (nextIndex: number) => {
+      if (!trackedProfiles.length) return;
+      const wrapped = (nextIndex + trackedProfiles.length) % trackedProfiles.length;
+      if (wrapped === profileIndex) return;
+      slideDir.current = wrapped > profileIndex ? 1 : -1;
+      setProfileIndex(wrapped);
+    },
+    [profileIndex, trackedProfiles.length],
+  );
+
+  useEffect(() => {
+    const activeTab = navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    activeTab?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [profileIndex]);
+
   const summary = useMemo(() => {
     let ok = 0;
     let invalid = 0;
@@ -268,13 +291,62 @@ export function SiteHealthSettings() {
   return (
     <div ref={rootRef} className="adapt-stage" aria-label="已适配网站">
       <header className="adapt-top-bar">
-        <div className="adapt-title-mask">
-          <h1 id="settings-title" className="adapt-display-title">
-            Adaptations
-          </h1>
+        <div className="adapt-top-row">
+          <div className="adapt-title-mask">
+            <h1 id="settings-title" className="adapt-display-title">
+              Adaptations
+            </h1>
+          </div>
+
+          <div className="adapt-top-controls">
+            <div className="adapt-pager" aria-label={t('切换适配站点', 'Switch adapted site')}>
+              <button
+                type="button"
+                className="adapt-pager-btn"
+                aria-label={t('上一个站点', 'Previous site')}
+                onClick={() => selectProfile(profileIndex - 1)}>
+                <ChevronLeft size={14} aria-hidden="true" />
+              </button>
+              <span className="adapt-pager-count">
+                {String(profileIndex + 1).padStart(2, '0')} / {String(trackedProfiles.length).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                className="adapt-pager-btn"
+                aria-label={t('下一个站点', 'Next site')}
+                onClick={() => selectProfile(profileIndex + 1)}>
+                <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="adapt-deck-refresh"
+              disabled={isCheckingAny}
+              onClick={() => void verifyAll()}>
+              <RefreshCw size={12} className={isCheckingAny ? 'animate-spin' : undefined} aria-hidden="true" />
+              <span>
+                {isCheckingAny
+                  ? t(
+                      `验证中 ${completedInBatch}/${trackedProfiles.length}`,
+                      `Checking ${completedInBatch}/${trackedProfiles.length}`,
+                    )
+                  : t('全部验证', 'Verify All')}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <nav className="adapt-deck-nav" role="tablist" aria-label="已适配站点">
+        <nav
+          ref={navRef}
+          className="adapt-deck-nav"
+          role="tablist"
+          aria-label="已适配站点"
+          onWheel={event => {
+            if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && navRef.current) {
+              navRef.current.scrollLeft += event.deltaY;
+            }
+          }}>
           {trackedProfiles.map((profile, index) => {
             const tabEntry = health[profile.domain];
             const isTabChecking = checkingDomains.has(profile.domain);
@@ -288,32 +360,13 @@ export function SiteHealthSettings() {
                 aria-selected={profileIndex === index}
                 title={`${profile.domain} · ${tabStatusLabel}${tabEntry?.userName ? ` (${tabEntry.userName})` : ''}`}
                 className="adapt-deck-tab"
-                onClick={() => {
-                  if (index === profileIndex) return;
-                  slideDir.current = index > profileIndex ? 1 : -1;
-                  setProfileIndex(index);
-                }}>
+                onClick={() => selectProfile(index)}>
                 <span className="adapt-tab-dot" data-state={tabDotState} aria-hidden="true" />
                 <em>{String(index + 1).padStart(2, '0')}</em>
                 <span>{profile.domain}</span>
               </button>
             );
           })}
-          <button
-            type="button"
-            className="adapt-deck-refresh"
-            disabled={isCheckingAny}
-            onClick={() => void verifyAll()}>
-            <RefreshCw size={12} className={isCheckingAny ? 'animate-spin' : undefined} aria-hidden="true" />
-            <span>
-              {isCheckingAny
-                ? t(
-                    `验证中 ${completedInBatch}/${trackedProfiles.length}`,
-                    `Checking ${completedInBatch}/${trackedProfiles.length}`,
-                  )
-                : t('全部验证', 'Verify All')}
-            </span>
-          </button>
         </nav>
       </header>
 
@@ -364,10 +417,15 @@ export function SiteHealthSettings() {
                               '核心登录凭证不完整时自动拦截不覆盖云端，待机时自动休眠后台标签页防止双机互踢。',
                               'Blocks incomplete local cookie overwrites and discards idle background tabs on standby PCs to prevent session kicks.',
                             )
-                          : t(
-                              '核心登录凭证不完整时自动拦截不覆盖云端，登录态变化后快速同步并支持一键跳转重新登录。',
-                              'Protects core login cookies from incomplete overwrites and supports one-click sign-in recovery.',
-                            )}
+                          : activeProfile.loginKeys?.length
+                            ? t(
+                                '核心登录凭证不完整时自动拦截不覆盖云端，登录态变化后快速同步并支持一键跳转登录页。',
+                                'Protects core login cookies from incomplete overwrites and supports quick sign-in page access.',
+                              )
+                            : t(
+                                '支持全子域家族 Cookie 捕获与登录后 1 秒快同步，换机免去反复登录。',
+                                'Captures full subdomain family cookies with 1s fast sync right after sign-in.',
+                              )}
                 </p>
 
                 {activeProfile.loginKeys?.length ? (
@@ -413,8 +471,8 @@ export function SiteHealthSettings() {
                       variant="outline"
                       className="adapt-btn-outline"
                       onClick={() => void chrome.tabs.create({ url: activeProfile.loginPageUrl })}>
-                      <QrCode size={14} aria-hidden="true" />
-                      {t('扫码重新登录', 'Sign In / QR')}
+                      <ExternalLink size={14} aria-hidden="true" />
+                      {t('打开登录页', 'Open Sign-In Page')}
                     </Button>
                   ) : null}
                 </div>
@@ -463,7 +521,11 @@ export function SiteHealthSettings() {
                 <dl className="adapt-specs">
                   <div>
                     <dt>{t('缺凭证防降级拦截', 'Anti-Downgrade Guard')}</dt>
-                    <dd>{t('已开启', 'Enabled')}</dd>
+                    <dd>
+                      {activeProfile.loginKeys?.length
+                        ? t('已开启', 'Enabled')
+                        : t('全子域家族同步', 'Subdomain Family Sync')}
+                    </dd>
                   </div>
                   <div>
                     <dt>{t('单会话待机休眠', 'Standby Tab Discard')}</dt>
@@ -474,7 +536,9 @@ export function SiteHealthSettings() {
                     <dd>
                       {activeProfile.healthCheck
                         ? t('只读接口 · 待机静默', 'Read-only API · Silent on standby')
-                        : t('本机凭证校验 · 待机静默', 'Local Cookie Check · Silent on standby')}
+                        : activeProfile.loginKeys?.length
+                          ? t('本机凭证校验 · 待机静默', 'Local Cookie Check · Silent on standby')
+                          : t('本机 Cookie 检测 · 待机静默', 'Local Cookie Probe · Silent on standby')}
                     </dd>
                   </div>
                 </dl>

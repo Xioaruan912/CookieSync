@@ -26,7 +26,7 @@ export async function checkSiteHealth(
 ): Promise<void> {
   if (!options?.force && isDeviceStandby()) return;
   const profile = siteProfileFor(domain);
-  if (!profile || (!profile.healthCheck && !profile.loginKeys.length)) return;
+  if (!profile) return;
   if (checking.has(profile.domain)) return checking.get(profile.domain);
   const threshold = options?.minIntervalMs ?? minIntervalMs;
   if (!options?.force) {
@@ -49,8 +49,23 @@ export async function checkSiteHealth(
       return;
     }
 
+    if (!profile.loginKeys.length) {
+      const hasCookies = cookies.length > 0;
+      await siteHealthStorage.updateDomain(profile.domain, {
+        state: hasCookies ? 'ok' : 'invalid',
+        checkedAt: Date.now(),
+        loginKeysMissing: false,
+        message: hasCookies
+          ? `本机已检测到 ${cookies.length} 条站点 Cookie（全子域家族同步）`
+          : '本机未检测到该站点 Cookie，请点击「打开登录页」完成登录',
+        userName: undefined,
+      });
+      return;
+    }
+
     const total = profile.loginKeys.length;
     const present = total - missing.length;
+    const actionLabel = profile.qrLogin ? '扫码重新登录' : '打开登录页';
     await siteHealthStorage.updateDomain(profile.domain, {
       state: missing.length === 0 ? 'ok' : 'invalid',
       checkedAt: Date.now(),
@@ -58,7 +73,7 @@ export async function checkSiteHealth(
       message:
         missing.length === 0
           ? `本机核心登录凭证齐全（${present}/${total}）`
-          : `本机缺少核心登录凭证（${missing.join('、')}），请点击「扫码重新登录」完成登录`,
+          : `本机缺少核心登录凭证（${missing.join('、')}），请点击「${actionLabel}」完成登录`,
       userName: undefined,
     });
   })()
@@ -71,7 +86,9 @@ export async function checkSiteHealth(
 }
 
 export async function checkAllSiteHealth(options?: { force?: boolean; minIntervalMs?: number }): Promise<void> {
-  const targets = siteProfiles.filter(profile => profile.healthCheck || profile.loginKeys.length);
+  const targets = siteProfiles.filter(
+    profile => profile.healthCheck || profile.loginKeys.length || profile.loginPageUrl || profile.fastSync,
+  );
   await Promise.allSettled(targets.map(profile => checkSiteHealth(profile.domain, options)));
 }
 

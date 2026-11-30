@@ -13,6 +13,25 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.14': {
+    version: '2.6.14',
+    summaryZh: '修复适配页多站点顶部裁切、非扫码站点按钮文案及 ChatGPT/iCloud/DeepSeek 登录态识别问题：',
+    summaryEn: 'Fixed Adaptations clipping with 25 sites, sign-in button labels, and ChatGPT/iCloud/DeepSeek session detection:',
+    highlights: [
+      {
+        titleZh: '适配页重构为单行横向轨道 + 防裁切安全视口',
+        titleEn: 'Single-Row Horizontal Deck Rail & Non-Clipping Viewport',
+        detailZh: '25 个适配站点改为单行横向滑动轨道并增加翻页器与计数，彻底解决顶部多行换行挤压导致正文状态栏被裁切的问题。',
+        detailEn: 'Converted the 25-site pill wall into a single-row horizontal rail with pager controls and safe scrolling, eliminating clipped headers.',
+      },
+      {
+        titleZh: '修复 ChatGPT 分片凭证、iCloud 凭证与无 key 站点检测',
+        titleEn: 'Fixed ChatGPT Chunked Cookies, iCloud & Family-Only Checks',
+        detailZh: '支持 NextAuth 分片凭证（__Secure-next-auth.session-token.0）；iCloud 改以 X-APPLE-WEBAUTH-USER 精准判定；DeepSeek 与飞书支持本机 Cookie 检测；非扫码站点按钮改为「打开登录页」。',
+        detailEn: 'Recognizes chunked NextAuth cookies (.0), uses X-APPLE-WEBAUTH-USER for iCloud, enables local cookie checks for DeepSeek/Feishu, and labels non-QR sites as Open Sign-In Page.',
+      },
+    ],
+  },
   '2.6.13': {
     version: '2.6.13',
     summaryZh: '新增 7 个办公协作、技术社区与游戏平台站点的专项适配与防降级保护：',

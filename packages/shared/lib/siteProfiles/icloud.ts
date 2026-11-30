@@ -1,6 +1,6 @@
 import type { SiteProfile } from './index';
 
-const ICLOUD_LOGIN_KEYS = ['X-APPLE-WEBAUTH-TOKEN', 'X-APPLE-WEBAUTH-USER'];
+const ICLOUD_LOGIN_KEYS = ['X-APPLE-WEBAUTH-USER'];
 
 /**
  * iCloud Global (icloud.com) web login guard.

@@ -91,7 +91,7 @@ export function missingLoginKeys(
   cookies: { name?: string | null }[] | null | undefined,
 ): string[] {
   const names = new Set((cookies || []).map(cookie => cookie.name || ''));
-  return profile.loginKeys.filter(key => !names.has(key));
+  return profile.loginKeys.filter(key => !names.has(key) && !names.has(`${key}.0`));
 }
 
 export function isSingleSessionSite(host: string): boolean {

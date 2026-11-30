@@ -88,13 +88,67 @@ html:has(.titanium-shell[data-section='adaptations']) {
 }
 
 .adapt-top-bar {
+  display: grid;
+  gap: 14px;
+  padding-bottom: clamp(12px, 1.8vh, 18px);
+  border-bottom: 1px solid var(--sbo-line);
+  min-width: 0;
+}
+
+.adapt-top-row {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px 28px;
-  padding-bottom: clamp(14px, 2vh, 22px);
-  border-bottom: 1px solid var(--sbo-line);
+  gap: 12px 24px;
+  min-width: 0;
+}
+
+.adapt-top-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.adapt-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--sbo-line);
+}
+
+.adapt-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--sbo-muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-apple),
+    color 160ms var(--ease-apple);
+}
+
+.adapt-pager-btn:hover {
+  background: color-mix(in srgb, var(--sbo-ink) 6%, transparent);
+  color: var(--sbo-ink);
+}
+
+.adapt-pager-count {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--sbo-font-display);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sbo-muted);
 }
 
 .adapt-title-mask {
@@ -104,18 +158,28 @@ html:has(.titanium-shell[data-section='adaptations']) {
 .adapt-display-title {
   margin: 0;
   font-family: var(--sbo-font-display);
-  font-size: clamp(42px, 5.8vw, 74px);
+  font-size: clamp(36px, 4.6vw, 58px);
   font-weight: 400;
-  line-height: 0.96;
-  letter-spacing: -0.048em;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
   color: var(--sbo-ink);
 }
 
 .adapt-deck-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.adapt-deck-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .adapt-deck-tab {
@@ -231,16 +295,18 @@ html:has(.titanium-shell[data-section='adaptations']) {
 /* Main Split Viewport */
 .adapt-viewport {
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
+  padding-block: 6px;
+  scrollbar-width: thin;
 }
 
 .adapt-slide {
   width: 100%;
-  min-height: 0;
+  margin-block: auto;
   display: grid;
-  align-content: center;
 }
 
 .adapt-split {

@@ -56,26 +56,34 @@ test('xiaohongshu, douyin, and icloud verify login keys locally without a networ
   assert.deepEqual(dy.loginKeys, ['sessionid']);
   assert.equal(icloud.domain, 'icloud.com');
   assert.equal(icloudCn.domain, 'icloud.com.cn');
-  assert.deepEqual(icloud.loginKeys, ['X-APPLE-WEBAUTH-TOKEN', 'X-APPLE-WEBAUTH-USER']);
+  assert.deepEqual(icloud.loginKeys, ['X-APPLE-WEBAUTH-USER']);
   assert.equal(xhs.healthCheck, undefined, 'signed APIs cannot serve as a stable read-only probe');
   assert.equal(dy.healthCheck, undefined);
   assert.equal(icloud.healthCheck, undefined);
   assert.equal(icloudCn.healthCheck, undefined);
   assert.deepEqual(profiles.missingLoginKeys(xhs, [{ name: 'web_session' }]), []);
   assert.deepEqual(profiles.missingLoginKeys(dy, []), ['sessionid']);
-  assert.deepEqual(
-    profiles.missingLoginKeys(icloud, [{ name: 'X-APPLE-WEBAUTH-TOKEN' }]),
-    ['X-APPLE-WEBAUTH-USER'],
-  );
+  assert.deepEqual(profiles.missingLoginKeys(icloud, [{ name: 'X-APPLE-WEBAUTH-USER' }]), []);
   assert.equal(
-    profiles.evaluateLoginGuard(
-      'www.icloud.com',
-      [{ name: 'X-APPLE-WEBAUTH-TOKEN' }],
-      [{ name: 'X-APPLE-WEBAUTH-TOKEN' }, { name: 'X-APPLE-WEBAUTH-USER' }],
-    ).blocked,
+    profiles.evaluateLoginGuard('www.icloud.com', [], [{ name: 'X-APPLE-WEBAUTH-USER' }]).blocked,
     true,
   );
   assert.equal(profiles.siteProfileFor('chatgpt.com').loginKeys[0], '__Secure-next-auth.session-token');
+  assert.deepEqual(
+    profiles.missingLoginKeys(profiles.siteProfileFor('chatgpt.com'), [
+      { name: '__Secure-next-auth.session-token.0' },
+      { name: '__Secure-next-auth.session-token.1' },
+    ]),
+    [],
+  );
+  assert.equal(
+    profiles.evaluateLoginGuard(
+      'chatgpt.com',
+      [{ name: '__Secure-next-auth.session-token.0' }],
+      [{ name: '__Secure-next-auth.session-token.0' }],
+    ).blocked,
+    false,
+  );
   assert.equal(profiles.siteProfileFor('claude.ai').loginKeys[0], 'sessionKey');
   assert.equal(profiles.siteProfileFor('chat.deepseek.com').domain, 'deepseek.com');
   assert.deepEqual(profiles.siteProfileFor('gist.github.com').loginKeys, ['user_session', 'logged_in']);
