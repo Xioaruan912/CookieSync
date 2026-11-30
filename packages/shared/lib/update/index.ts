@@ -101,7 +101,10 @@ async function fetchLatestRelease(): Promise<ReleaseInfo> {
       const data = (await response.json()) as LatestRelease;
       const tag = parseReleaseTag(String(data?.tag_name || ''));
       const zip = (data?.assets || []).find(
-        asset => typeof asset.name === 'string' && asset.name.startsWith(zipPrefix) && asset.name.endsWith('.zip'),
+        asset =>
+          typeof asset.name === 'string' &&
+          (asset.name.startsWith('CookieSync-webstore-') || asset.name.startsWith(zipPrefix)) &&
+          asset.name.endsWith('.zip'),
       );
       const sums = (data?.assets || []).find(asset => asset.name === 'SHA256SUMS.txt');
       if (tag && zip?.browser_download_url)

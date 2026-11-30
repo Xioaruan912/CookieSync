@@ -33,6 +33,7 @@ export const RuntimeMessageType = {
   BackupInfo: 'CookieSyncBackupInfo',
   RestoreBackup: 'CookieSyncRestoreBackup',
   CheckSiteHealth: 'CookieSyncCheckSiteHealth',
+  CheckUpdate: 'CookieSyncCheckUpdate',
   TakeoverNow: 'CookieSyncTakeoverNow',
   RenameDevice: 'CookieSyncRenameDevice',
   // Content-script events

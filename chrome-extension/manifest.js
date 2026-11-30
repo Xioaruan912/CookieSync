@@ -43,7 +43,12 @@ const manifest = Object.assign(
     },
     action: {
       default_popup: 'popup/index.html',
-      default_icon: 'icon-34.png',
+      default_icon: {
+        16: 'icon-16.png',
+        32: 'icon-32.png',
+        48: 'icon-48.png',
+        128: 'icon-128.png',
+      },
     },
     commands: {
       'push-current-site': {
@@ -56,6 +61,9 @@ const manifest = Object.assign(
       },
     },
     icons: {
+      16: 'icon-16.png',
+      32: 'icon-32.png',
+      48: 'icon-48.png',
       128: 'icon-128.png',
     },
   },

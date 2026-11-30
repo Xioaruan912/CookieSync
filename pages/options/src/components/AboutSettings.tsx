@@ -1,15 +1,51 @@
 import { useGSAP } from '@gsap/react';
-import { useLocale } from '@sync-your-cookie/shared';
+import {
+  isUpdateForInstalledRelease,
+  releasesPageUrl,
+  RuntimeMessageType,
+  useLocale,
+  useStorageSuspense,
+} from '@sync-your-cookie/shared';
+import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
+import { Button } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { ArrowUpRight, Heart, ShieldCheck } from 'lucide-react';
-import { useRef } from 'react';
+import { ArrowUpRight, Heart, Loader2, RefreshCw, RotateCw, ShieldCheck } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 gsap.registerPlugin(useGSAP);
 
 export function AboutSettings() {
-  const { t } = useLocale();
+  const { isEn, t } = useLocale();
   const stageRef = useRef<HTMLDivElement>(null);
   const currentVersion = chrome.runtime.getManifest().version;
+  const update = useStorageSuspense(updateStatusStorage);
+  const [checking, setChecking] = useState(false);
+
+  const hasNewer = isUpdateForInstalledRelease(update.latestVersion);
+  const isReady = update.state === 'ready' && hasNewer;
+  const isAvailable = update.state === 'available' && hasNewer;
+
+  const checkUpdate = async () => {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const response = await chrome.runtime.sendMessage({ type: RuntimeMessageType.CheckUpdate });
+      if (!response?.isOk) throw new Error(response?.msg || '检查更新失败');
+      const latest = await updateStatusStorage.get();
+      if (latest.error) {
+        toast.error(latest.error);
+      } else if (isUpdateForInstalledRelease(latest.latestVersion)) {
+        toast.success(t(`发现新版本 v${latest.latestVersion}`, `Update available: v${latest.latestVersion}`));
+      } else {
+        toast.success(t('当前已是最新版本', 'You are on the latest version'));
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('检查更新失败', 'Update check failed'));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useGSAP(
     () => {
@@ -40,11 +76,56 @@ export function AboutSettings() {
         <div className="about-split" role="tabpanel">
           <div className="about-left">
             <div className="about-status-line" role="status">
-              <span className="about-status-dot" data-tone="ok" aria-hidden="true" />
-              <span>{t('Chrome 应用商店自动更新已托管', 'Managed by Chrome Web Store Auto-Update')}</span>
+              <span
+                className="about-status-dot"
+                data-tone={isReady || isAvailable ? 'accent' : update.error ? 'warn' : 'ok'}
+                aria-hidden="true"
+              />
+              <span>
+                {isReady
+                  ? t(`新版本 v${update.latestVersion} 已由商店就绪，重启即可生效`, `v${update.latestVersion} ready — reload to apply`)
+                  : isAvailable
+                    ? t(`发现新版本 v${update.latestVersion}（商店同步推送中）`, `New version v${update.latestVersion} available`)
+                    : update.error
+                      ? update.error
+                      : t('当前已是最新版本 · Chrome 应用商店托管更新', 'Up to date · Managed by Chrome Web Store')}
+                {update.checkedAt && !update.error
+                  ? ` · ${new Date(update.checkedAt).toLocaleTimeString(isEn ? 'en-US' : 'zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+                  : ''}
+              </span>
             </div>
 
             <h2 className="about-version-hero">v{currentVersion}</h2>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {isReady ? (
+                <Button type="button" className="adapt-btn-primary" onClick={() => chrome.runtime.reload()}>
+                  <RotateCw size={14} aria-hidden="true" />
+                  {t(`立即应用 v${update.latestVersion}`, `Reload to v${update.latestVersion}`)}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant={isReady ? 'outline' : 'default'}
+                className={isReady ? 'adapt-btn-outline' : 'adapt-btn-primary'}
+                disabled={checking}
+                onClick={() => void checkUpdate()}>
+                {checking ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw size={14} aria-hidden="true" />
+                )}
+                {checking ? t('检查中…', 'Checking…') : t('检查更新', 'Check for Updates')}
+              </Button>
+              {isAvailable ? (
+                <Button type="button" variant="outline" className="adapt-btn-outline" asChild>
+                  <a href={releasesPageUrl} target="_blank" rel="noreferrer">
+                    {t('查看更新日志', 'Release Notes')}
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                </Button>
+              ) : null}
+            </div>
 
             <p className="about-sub">
               {t(
@@ -74,7 +155,7 @@ export function AboutSettings() {
               <ArrowUpRight size={16} aria-hidden="true" />
             </a>
             <a
-              href="https://github.com/Xioaruan912/CookieSync/blob/chrome/PRIVACY.md"
+              href="https://github.com/Xioaruan912/CookieSync/blob/main/PRIVACY.md"
               target="_blank"
               rel="noreferrer"
               className="about-link-row">

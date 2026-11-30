@@ -1,6 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import {
   extractDomainAndPort,
+  isUpdateForInstalledRelease,
   RuntimeMessageType,
   siteProfileFor,
   useLocale,
@@ -16,6 +17,7 @@ import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigS
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { sitePolicyStorage } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
+import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
 import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
 import { Switch, Toaster } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
@@ -25,9 +27,11 @@ import {
   Globe2,
   PanelRightOpen,
   RefreshCw,
+  RotateCw,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
@@ -42,6 +46,7 @@ const Popup = () => {
   const status = useStorageSuspense(autoSyncStatusStorage);
   const settings = useStorageSuspense(settingsStorage);
   const account = useStorageSuspense(accountStorage);
+  const update = useStorageSuspense(updateStatusStorage);
   const webdav = useStorageSuspense(webdavStorage);
   const policy = useSyncExternalStore(sitePolicyStorage.subscribe, sitePolicyStorage.getSnapshot);
   const health = useStorageSuspense(siteHealthStorage);
@@ -474,6 +479,34 @@ const Popup = () => {
             ) : null}
           </span>
         </div>
+      ) : null}
+
+      {(update.state === 'available' || update.state === 'ready') &&
+      isUpdateForInstalledRelease(update.latestVersion) ? (
+        <button
+          type="button"
+          className="cc-link-row"
+          data-tone="accent"
+          onClick={() => {
+            if (update.state === 'ready') {
+              chrome.runtime.reload();
+              return;
+            }
+            void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#about') });
+          }}>
+          <span className="flex items-center gap-2">
+            {update.state === 'ready' ? (
+              <RotateCw size={14} aria-hidden="true" />
+            ) : (
+              <Sparkles size={14} aria-hidden="true" />
+            )}
+            <span>
+              {t(`新版本 v${update.latestVersion}`, `Update v${update.latestVersion}`)}{' '}
+              {update.state === 'ready' ? t('已就绪，点击应用', 'ready — click to reload') : t('可更新', 'available')}
+            </span>
+          </span>
+          <span>{update.state === 'ready' ? t('立即重载 →', 'Reload →') : t('查看 →', 'View →')}</span>
+        </button>
       ) : null}
 
       <footer className="cc-footer">

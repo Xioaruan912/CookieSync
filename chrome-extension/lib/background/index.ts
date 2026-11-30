@@ -13,6 +13,7 @@ import { initSiteHealthChecks } from './healthCheck';
 import { initOverview } from './overview';
 import { ensureRouterMounted } from './router';
 import { initSafety } from './safety';
+import { initUpdateChecks } from './update';
 
 function bindSettingsSubscriptions() {
   let previousContextMenu: boolean | undefined;
@@ -57,6 +58,7 @@ initSiteHealthChecks();
 initOverview();
 initSafety();
 initBadgeController();
+initUpdateChecks();
 
 // MV3 restarts the worker; restore state cleanly without duplicate startup pulls.
 const backgroundReady = init();
