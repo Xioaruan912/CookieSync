@@ -121,28 +121,27 @@ const Popup = () => {
   const healthText = healthProfile
     ? verifyingHealth
       ? t('正在验证…', 'Verifying…')
-      : healthProfile.healthCheck
-        ? healthEntry?.state === 'ok'
-          ? healthEntry.userName
-            ? t(`登录有效（${healthEntry.userName}）`, `Valid (${healthEntry.userName})`)
-            : t('登录有效', 'Session Valid')
-          : healthEntry?.state === 'invalid'
-            ? t('登录已失效', 'Session Expired')
-            : healthEntry?.state === 'unknown'
-              ? t('验证未完成', 'Check Incomplete')
-              : t('尚未验证', 'Not Verified')
-        : healthEntry?.loginKeysMissing
-          ? t('缺少登录凭证', 'Missing Cookies')
-          : healthEntry?.checkedAt
-            ? t('登录要素齐全', 'Cookies OK')
-            : t('未检查', 'Unchecked')
+      : healthEntry?.state === 'unused'
+        ? t('未登录', 'Not signed in')
+        : healthProfile.healthCheck
+          ? healthEntry?.state === 'ok'
+            ? healthEntry.userName
+              ? t(`登录有效（${healthEntry.userName}）`, `Valid (${healthEntry.userName})`)
+              : t('登录有效', 'Session Valid')
+            : healthEntry?.state === 'invalid'
+              ? t('登录已失效', 'Session Expired')
+              : healthEntry?.state === 'unknown'
+                ? t('验证未完成', 'Check Incomplete')
+                : t('尚未验证', 'Not Verified')
+          : healthEntry?.state === 'invalid' || healthEntry?.loginKeysMissing
+            ? t('缺少登录凭证', 'Missing Cookies')
+            : healthEntry?.checkedAt
+              ? t('登录要素齐全', 'Cookies OK')
+              : t('未检查', 'Unchecked')
     : '';
-  const healthBad = healthEntry?.state === 'invalid' || healthEntry?.loginKeysMissing === true;
+  const healthBad = healthEntry?.state === 'invalid';
   const otherExpiredDomains = Object.entries(health || {})
-    .filter(
-      ([host, entry]) =>
-        host !== healthProfile?.domain && (entry?.state === 'invalid' || entry?.loginKeysMissing === true),
-    )
+    .filter(([host, entry]) => host !== healthProfile?.domain && entry?.state === 'invalid')
     .map(([host]) => host);
   const background = settings.backgroundSync !== false;
   const registered = !!config.domainMap[domain];

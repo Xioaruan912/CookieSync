@@ -33,15 +33,18 @@ type DotState = 'ok' | 'invalid' | 'unknown' | 'checking' | undefined;
 
 const resolveDotState = (profile: SiteProfile, entry?: SiteHealthEntry, isChecking?: boolean): DotState => {
   if (isChecking) return 'checking';
-  if (!entry?.checkedAt) return undefined;
+  if (!entry?.checkedAt || entry.state === 'unused') return undefined;
   if (profile.healthCheck) return entry.state;
   if (!profile.loginKeys.length) return entry.state;
-  return entry.loginKeysMissing ? 'invalid' : 'ok';
+  return entry.state === 'invalid' || entry.loginKeysMissing ? 'invalid' : 'ok';
 };
 
 const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry, isChecking?: boolean) => {
   if (isChecking) {
     return isEn ? 'Verifying session…' : '正在验证登录状态…';
+  }
+  if (entry?.state === 'unused') {
+    return isEn ? 'Not Signed In' : '未登录 / 未使用';
   }
   if (!profile.healthCheck) {
     if (!profile.loginKeys.length) {
@@ -49,7 +52,7 @@ const stateText = (profile: SiteProfile, isEn: boolean, entry?: SiteHealthEntry,
       if (entry?.state === 'invalid') return isEn ? 'No Local Cookies' : '本机未检测到 Cookie';
       return isEn ? 'Not Verified Yet' : '尚未验证';
     }
-    if (entry?.loginKeysMissing) return isEn ? 'Missing Core Cookies' : '缺少核心凭证';
+    if (entry?.state === 'invalid' || entry?.loginKeysMissing) return isEn ? 'Missing Core Cookies' : '缺少核心凭证';
     if (entry?.checkedAt) return isEn ? 'Local Cookies Complete' : '本机凭证齐全';
     return isEn ? 'Not Verified Yet' : '尚未验证';
   }
@@ -477,7 +480,7 @@ export function SiteHealthSettings() {
                   ) : null}
                 </div>
 
-                {entry?.loginKeysMissing ? (
+                {entry?.state === 'invalid' && entry?.loginKeysMissing ? (
                   <p className="adapt-msg" data-tone="error" role="status">
                     {t(
                       '本机缺少核心登录凭证，已自动拦截不上传，避免覆盖云端健康登录态。',

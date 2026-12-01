@@ -30,7 +30,7 @@ export interface OverviewCachedEntry extends OverviewStorageEntry {
 }
 
 export interface OverviewHealthEntry {
-  state?: 'ok' | 'invalid' | 'unknown';
+  state?: 'ok' | 'invalid' | 'unknown' | 'unused';
   message?: string;
   checkedAt?: number;
   userName?: string;

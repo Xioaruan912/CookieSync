@@ -13,6 +13,19 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.6.16': {
+    version: '2.6.16',
+    summaryZh: '优化未使用的适配站点状态展示，消除误报红点与弹窗失效提醒：',
+    summaryEn: 'Silenced false red alerts for unused adapted sites across Adaptations, Popup, and toolbar badge:',
+    highlights: [
+      {
+        titleZh: '区分「未登录/未使用」与「真实失效」',
+        titleEn: 'Separate Unused Sites from Expired Sessions',
+        detailZh: '从未登录或未同步过的适配站点显示为中性灰色「未登录 / 未使用」，不再标红、不计入失效数，也不会弹出红色「去修复」提醒或工具栏 ! 角标；仅已使用/已同步站点掉登录时才报警。',
+        detailEn: 'Never-used sites stay neutral gray instead of triggering red dots, Popup repair banners, or toolbar ! alerts; only previously active sessions alert when expired.',
+      },
+    ],
+  },
   '2.6.15': {
     version: '2.6.15',
     summaryZh: '修复双机协同下总览拓扑图对端电脑偶尔显示「未接入」的问题：',

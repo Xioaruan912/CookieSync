@@ -75,7 +75,7 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
   const [tab, setTab] = useState<DetailTab>('state');
   const [confirm, setConfirm] = useState<TransferDirection>();
   const healthProblem =
-    site.health?.state === 'invalid' || site.health?.state === 'unknown' || site.health?.loginKeysMissing
+    site.health?.state === 'invalid' || site.health?.state === 'unknown'
       ? site.health.message
       : undefined;
   const issues = [site.retryError || site.error, healthProblem].filter(Boolean);
@@ -122,7 +122,7 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
     setConfirm(undefined);
   };
 
-  const healthExpired = site.health?.state === 'invalid' || !!site.health?.loginKeysMissing;
+  const healthExpired = site.health?.state === 'invalid';
   const healthLabel =
     site.health?.state === 'ok' && !site.health.loginKeysMissing
       ? site.health.userName
@@ -130,9 +130,11 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
         : t('有效', 'Valid')
       : healthExpired
         ? t('登录已失效', 'Session expired')
-        : site.health?.state === 'unknown'
-          ? t('验证未完成', 'Check incomplete')
-          : t('未验证', 'Unchecked');
+        : site.health?.state === 'unused'
+          ? t('未登录', 'Not signed in')
+          : site.health?.state === 'unknown'
+            ? t('验证未完成', 'Check incomplete')
+            : t('未验证', 'Unchecked');
   const rows =
     tab === 'storage'
       ? [

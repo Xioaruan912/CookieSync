@@ -1,8 +1,8 @@
 import { createStorage, StorageType } from './base';
 
 export interface SiteHealthEntry {
-  /** 'ok' the site answered logged-in · 'invalid' the site answered logged-out · 'unknown' the check could not run. */
-  state?: 'ok' | 'invalid' | 'unknown';
+  /** 'ok' logged-in · 'invalid' previously active session expired · 'unused' never used/signed-in · 'unknown' check failed. */
+  state?: 'ok' | 'invalid' | 'unknown' | 'unused';
   checkedAt?: number;
   /** Why the state is what it is: server message, missing login keys, UA mismatch hint. */
   message?: string;

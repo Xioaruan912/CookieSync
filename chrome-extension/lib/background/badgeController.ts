@@ -100,7 +100,7 @@ export async function refreshBadge(): Promise<void> {
       transientSuccess = null;
     }
     const expiredDomains = Object.entries(siteHealth || {})
-      .filter(([, entry]) => entry?.state === 'invalid' || entry?.loginKeysMissing === true)
+      .filter(([, entry]) => entry?.state === 'invalid')
       .map(([domain]) => domain);
     const display = computeBadgeDisplay({
       error: transientError?.message || null,

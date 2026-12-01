@@ -1,12 +1,13 @@
-import { collectSiteCookies, RuntimeMessageType } from '@sync-your-cookie/shared';
+import { collectSiteCookies, matchesSiteScope, RuntimeMessageType } from '@sync-your-cookie/shared';
 import {
   checkProfileHealth,
   missingLoginKeys,
   siteProfileFor,
   siteProfiles,
 } from '@sync-your-cookie/shared/lib/siteProfiles';
+import { cookieStorage } from '@sync-your-cookie/storage/lib/cookieStorage';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
-import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
+import { siteHealthStorage, type SiteHealthMap } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 import { isDeviceStandby } from './activeDevice/leaseManager';
 import { registerExtensionHandler } from './router';
 
@@ -34,11 +35,43 @@ export async function checkSiteHealth(
     if (entry?.checkedAt && Date.now() - entry.checkedAt < threshold) return;
   }
   const run = (async () => {
-    const cookies = await collectSiteCookies(`https://${profile.domain}`).catch(() => []);
+    const [cookies, config, cloudMap, currentHealth] = await Promise.all([
+      collectSiteCookies(`https://${profile.domain}`).catch(() => []),
+      domainConfigStorage.get().catch(() => ({ domainMap: {} as Record<string, unknown> })),
+      cookieStorage.get().catch(() => ({ domainCookieMap: {} as Record<string, { cookies?: unknown[] }> })),
+      siteHealthStorage.get().catch(() => ({}) as SiteHealthMap),
+    ]);
     const missing = missingLoginKeys(profile, cookies);
+    const prevEntry = currentHealth[profile.domain];
+    const inDomainMap = Object.keys(config.domainMap || {}).some(host => matchesSiteScope(profile.domain, host));
+    const hasCloudCookies = Object.entries(cloudMap?.domainCookieMap || {}).some(
+      ([host, data]) => matchesSiteScope(profile.domain, host) && (data?.cookies?.length || 0) > 0,
+    );
+    const wasActive = inDomainMap || hasCloudCookies || prevEntry?.state === 'ok';
 
     if (profile.healthCheck) {
+      // Skip noisy network probes & red alerts for sites the user has never logged into or synced.
+      if (missing.length > 0 && !wasActive) {
+        await siteHealthStorage.updateDomain(profile.domain, {
+          state: 'unused',
+          checkedAt: Date.now(),
+          loginKeysMissing: false,
+          message: undefined,
+          userName: undefined,
+        });
+        return;
+      }
       const result = await checkProfileHealth(profile);
+      if (result.state === 'invalid' && !wasActive) {
+        await siteHealthStorage.updateDomain(profile.domain, {
+          state: 'unused',
+          checkedAt: Date.now(),
+          loginKeysMissing: false,
+          message: undefined,
+          userName: undefined,
+        });
+        return;
+      }
       await siteHealthStorage.updateDomain(profile.domain, {
         state: result.state,
         checkedAt: Date.now(),
@@ -51,6 +84,16 @@ export async function checkSiteHealth(
 
     if (!profile.loginKeys.length) {
       const hasCookies = cookies.length > 0;
+      if (!hasCookies && !wasActive) {
+        await siteHealthStorage.updateDomain(profile.domain, {
+          state: 'unused',
+          checkedAt: Date.now(),
+          loginKeysMissing: false,
+          message: undefined,
+          userName: undefined,
+        });
+        return;
+      }
       await siteHealthStorage.updateDomain(profile.domain, {
         state: hasCookies ? 'ok' : 'invalid',
         checkedAt: Date.now(),
@@ -58,6 +101,17 @@ export async function checkSiteHealth(
         message: hasCookies
           ? `本机已检测到 ${cookies.length} 条站点 Cookie（全子域家族同步）`
           : '本机未检测到该站点 Cookie，请点击「打开登录页」完成登录',
+        userName: undefined,
+      });
+      return;
+    }
+
+    if (missing.length > 0 && !wasActive) {
+      await siteHealthStorage.updateDomain(profile.domain, {
+        state: 'unused',
+        checkedAt: Date.now(),
+        loginKeysMissing: false,
+        message: undefined,
         userName: undefined,
       });
       return;
