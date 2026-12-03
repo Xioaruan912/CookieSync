@@ -218,6 +218,22 @@ test('publishSlotLease updates mobile slot while preserving existing desktop slo
                 lastDataWriteAt: 1000,
               },
             },
+            peers: {
+              'dev-pc-1': {
+                deviceId: 'dev-pc-1',
+                deviceName: '工位主机',
+                userAgentFamily: 'windows-chrome',
+                lastSeenAt: 1000,
+                kind: 'desktop',
+              },
+              'dev-pc-2': {
+                deviceId: 'dev-pc-2',
+                deviceName: '家里笔记本',
+                userAgentFamily: 'mac-chrome',
+                lastSeenAt: 900,
+                kind: 'desktop',
+              },
+            },
           }),
         };
       }
@@ -245,6 +261,9 @@ test('publishSlotLease updates mobile slot while preserving existing desktop slo
   assert.equal(writtenLease.slots.desktop.deviceName, '工位主机', 'desktop slot must remain intact');
   assert.equal(writtenLease.slots.mobile.deviceName, 'iPhone Safari', 'mobile slot must record phone name');
   assert.equal(writtenLease.slots.mobile.epoch, 1);
+  assert.equal(writtenLease.peers['dev-pc-1']?.deviceName, '工位主机', 'existing primary PC peer must be preserved');
+  assert.equal(writtenLease.peers['dev-pc-2']?.deviceName, '家里笔记本', 'standby PC peer must remain preserved');
+  assert.equal(writtenLease.peers[writtenLease.slots.mobile.deviceId]?.kind, 'mobile', 'mobile peer must be recorded');
 });
 
 test('quickAddCurrentSite adds normalized page domain and checkScriptUpdate compares semver', async () => {

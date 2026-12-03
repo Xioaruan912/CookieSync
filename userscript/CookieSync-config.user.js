@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CookieSync 配置同步
 // @namespace    https://github.com/Xioaruan912/CookieSync
-// @version      2.3.0
+// @version      2.4.0
 // @description  通过 WebDAV 同步网站名单和普通偏好
 // @author       Xioaruan912
 // @license      MIT
@@ -34,22 +34,32 @@
   const intervalMs = 30 * 60 * 1000;
   const presetSites = [
     ['115.com', '115网盘'],
+    ['pan.baidu.com', '百度网盘'],
+    ['pan.quark.cn', '夸克网盘'],
+    ['alipan.com', '阿里云盘'],
+    ['icloud.com', 'iCloud'],
+    ['icloud.com.cn', 'iCloud中国'],
     ['github.com', 'GitHub'],
+    ['notion.so', 'Notion'],
+    ['feishu.cn', '飞书'],
+    ['yuque.com', '语雀'],
+    ['chatgpt.com', 'ChatGPT'],
+    ['claude.ai', 'Claude'],
+    ['deepseek.com', 'DeepSeek'],
     ['bilibili.com', '哔哩哔哩'],
     ['zhihu.com', '知乎'],
     ['douyin.com', '抖音'],
     ['xiaohongshu.com', '小红书'],
     ['weibo.com', '微博'],
+    ['x.com', 'X'],
     ['v2ex.com', 'V2EX'],
     ['nodeseek.com', 'NodeSeek'],
     ['linux.do', 'LINUX DO'],
+    ['steampowered.com', 'Steam'],
     ['baidu.com', '百度'],
     ['taobao.com', '淘宝'],
     ['jd.com', '京东'],
     ['amap.com', '高德地图'],
-    ['chatgpt.com', 'ChatGPT'],
-    ['claude.ai', 'Claude'],
-    ['x.com', 'X'],
     ['youtube.com', 'YouTube'],
   ];
   const defaults = { theme: 'light', contextMenu: false, syncIntervalMinutes: 2 };
@@ -299,6 +309,54 @@
     return { ...created, slot: profile.slot, uaFamily: profile.uaFamily };
   }
 
+  function normalizeLeasePeers(raw) {
+    if (!object(raw)) return undefined;
+    const entries = [];
+    for (const [key, value] of Object.entries(raw)) {
+      if (!object(value)) continue;
+      const deviceId =
+        typeof value.deviceId === 'string' && value.deviceId.trim() ? value.deviceId.trim() : key.trim();
+      if (!deviceId) continue;
+      entries.push({
+        deviceId,
+        deviceName:
+          typeof value.deviceName === 'string' && value.deviceName.trim()
+            ? value.deviceName.trim()
+            : deviceId.slice(0, 8),
+        userAgentFamily: typeof value.userAgentFamily === 'string' ? value.userAgentFamily : '',
+        lastSeenAt: Number(value.lastSeenAt) || 0,
+        kind: value.kind === 'mobile' ? 'mobile' : 'desktop',
+      });
+    }
+    if (!entries.length) return undefined;
+    entries.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    const out = {};
+    for (const item of entries.slice(0, 6)) out[item.deviceId] = item;
+    return out;
+  }
+
+  function mergeLeasePeers(existingPeers, slots) {
+    const map = { ...(normalizeLeasePeers(existingPeers) || {}) };
+    for (const { slot, kind } of slots) {
+      if (!slot?.deviceId?.trim()) continue;
+      const deviceId = slot.deviceId.trim();
+      const prev = map[deviceId];
+      const lastSeenAt = Math.max(
+        Number(slot.leaseAt) || 0,
+        Number(slot.lastDataWriteAt) || 0,
+        Number(prev?.lastSeenAt) || 0,
+      );
+      map[deviceId] = {
+        deviceId,
+        deviceName: slot.deviceName?.trim() || prev?.deviceName || deviceId.slice(0, 8),
+        userAgentFamily: slot.userAgentFamily || prev?.userAgentFamily || '',
+        lastSeenAt,
+        kind: kind === 'mobile' ? 'mobile' : 'desktop',
+      };
+    }
+    return normalizeLeasePeers(map);
+  }
+
   async function publishSlotLease(connection) {
     try {
       const id = await ensureDeviceIdentity();
@@ -337,6 +395,10 @@
         const desktop = id.slot === 'desktop' ? nextSlot : prevDesktop;
         const mobile = id.slot === 'mobile' ? nextSlot : prevMobile;
         const primary = desktop || nextSlot;
+        const peers = mergeLeasePeers(existing?.peers, [
+          { slot: desktop, kind: 'desktop' },
+          { slot: mobile, kind: 'mobile' },
+        ]);
         const merged = {
           version: 1,
           activeDeviceId: primary.deviceId,
@@ -350,6 +412,7 @@
             ...(desktop ? { desktop } : {}),
             ...(mobile ? { mobile } : {}),
           },
+          ...(peers ? { peers } : {}),
         };
         const etag = read.responseHeaders?.match(/^etag:[ \t]*([^\r\n]+)/im)?.[1].trim();
         const condition = read.status === 404 ? { 'If-None-Match': '*' } : etag ? { 'If-Match': etag } : {};
@@ -1074,7 +1137,23 @@
       get(id).focus();
       throw new Error(message);
     }
-    for (const id of ['url', 'username']) get(id).oninput = () => clearFieldError(id);
+    get('username').oninput = () => clearFieldError('username');
+    get('url').oninput = () => {
+      clearFieldError('url');
+      const raw = get('url').value.trim();
+      if (!raw.startsWith('cookiesync://pair#')) return;
+      try {
+        const parsed = decodePairingCode(raw);
+        get('url').value = parsed.url;
+        get('username').value = parsed.username;
+        pendingPassword = parsed.password;
+        clearFieldError('url');
+        clearFieldError('username');
+        get('password-status').textContent = '已自动识别配对口令，点击「保存连接」即可生效';
+      } catch {
+        /* Incomplete pairing string; let user finish typing or pasting. */
+      }
+    };
     get('connect').className = 'primary';
     get('connect').onclick = run(async () => {
       const url = get('url').value.trim();
