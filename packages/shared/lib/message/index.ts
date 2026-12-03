@@ -28,6 +28,7 @@ export const RuntimeMessageType = {
   Overview: 'CookieSyncOverview',
   PushSite: 'CookieSyncPushSite',
   PullSite: 'CookieSyncPullSite',
+  RemoveSite: 'CookieSyncRemoveSite',
   Rollback: 'CookieSyncRollback',
   Diagnostics: 'CookieSyncDiagnostics',
   BackupInfo: 'CookieSyncBackupInfo',

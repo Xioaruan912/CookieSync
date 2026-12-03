@@ -1,5 +1,6 @@
 export * from './lib/cookie';
 
+export * from './lib/configBackup';
 export * from './lib/diagnostics';
 export * from './lib/hoc';
 export * from './lib/hooks';

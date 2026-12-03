@@ -24,6 +24,24 @@ const loginSites = [
 ];
 const within = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
+const maxIgnoredCookieNames = 30;
+
+/** Normalizes per-site ignored cookie names from comma/whitespace-separated text or array input. */
+export function normalizeIgnoredCookieNames(input?: string | string[] | null): string[] {
+  const rawList = Array.isArray(input) ? input : typeof input === 'string' ? input.split(/[,;\s]+/) : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of rawList) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.includes('=') || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= maxIgnoredCookieNames) break;
+  }
+  return out;
+}
+
 export const canonicalSiteHost = (host: string) => host.toLowerCase().replace(/^www\./, '');
 export const matchesSitePage = (site: string, pageHost: string) =>
   canonicalSiteHost(site) === canonicalSiteHost(pageHost);

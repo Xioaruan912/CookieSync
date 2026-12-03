@@ -4,6 +4,7 @@ import {
   extractDomainAndPort,
   isUpdateForInstalledRelease,
   matchesSiteScope,
+  normalizeIgnoredCookieNames,
   RuntimeMessageType,
   siteProfileFor,
   useLocale,
@@ -61,9 +62,14 @@ const Popup = () => {
   const [takingOver, setTakingOver] = useState(false);
   const [saving, setSaving] = useState(false);
   const [verifyingHealth, setVerifyingHealth] = useState(false);
+  const [ignoredInput, setIgnoredInput] = useState('');
   const autoVerifiedDomainRef = useRef<string>();
   const { domain, setDomain, handlePush, handlePull, pushing, pulling, domainItemStatus, domainItemConfig } =
     useDomainConfig();
+
+  useEffect(() => {
+    setIgnoredInput((domainItemConfig.ignoredCookies || []).join(', '));
+  }, [domain, domainItemConfig.ignoredCookies]);
 
   useEffect(() => {
     void chrome.tabs
@@ -472,6 +478,35 @@ const Popup = () => {
                     }
                   />
                 </label>
+                <div className="flex flex-col gap-1 pt-1">
+                  <label htmlFor="popup-ignored-cookies" className="text-[11px] text-[var(--sbo-muted)]">
+                    {t('忽略同步的 Cookie（防主题/语言偏好互相覆盖）', 'Ignored cookies (keep local theme/locale)')}
+                  </label>
+                  <input
+                    id="popup-ignored-cookies"
+                    type="text"
+                    value={ignoredInput}
+                    disabled={saving || busy}
+                    placeholder={t('忽略的 Cookie 名，逗号分隔', 'Ignored cookie names, comma-separated')}
+                    onChange={event => setIgnoredInput(event.target.value)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        (event.currentTarget as HTMLInputElement).blur();
+                      }
+                    }}
+                    onBlur={() => {
+                      const next = normalizeIgnoredCookieNames(ignoredInput);
+                      const prev = domainItemConfig.ignoredCookies || [];
+                      setIgnoredInput(next.join(', '));
+                      if (JSON.stringify(next) === JSON.stringify(prev)) return;
+                      void changeSite(() =>
+                        domainConfigStorage.updateItem(domain, { ignoredCookies: next.length ? next : undefined }),
+                      );
+                    }}
+                    className="w-full rounded-lg border border-[var(--sbo-line)] bg-transparent px-2.5 py-1 text-xs outline-none focus:border-[var(--sbo-ink)]"
+                  />
+                </div>
               </div>
             </details>
           ) : null}

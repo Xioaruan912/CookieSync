@@ -23,7 +23,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { toast } from 'sonner';
 import { DeviceStatus, type TransferDirection } from './DeviceStatus';
 import { OverviewDialog } from './OverviewDialog';
-import { OverviewSiteDetails, SiteState, siteNeedsAttention } from './OverviewSiteDetails';
+import { OverviewSiteDetails, SiteState, siteNeedsAttention, type InspectorAction } from './OverviewSiteDetails';
 
 gsap.registerPlugin(useGSAP);
 
@@ -38,7 +38,7 @@ const filters = [
   ['paused', '已暂停', 'Paused'],
 ] as const;
 type Filter = (typeof filters)[number][0];
-type Operation = { direction: TransferDirection; domain?: string };
+type Operation = { direction: InspectorAction; domain?: string };
 type Dialog =
   | { kind: 'site'; domain: string }
   | { kind: 'bulk'; direction?: TransferDirection }
@@ -255,6 +255,25 @@ export function OverviewPanel() {
     }
   };
 
+  const removeSite = async (domain: string) => {
+    if (operationRef.current || status.phase === 'taking-over' || status.deviceRole === 'taking-over') return;
+    const current: Operation = { direction: 'remove', domain };
+    operationRef.current = current;
+    setOperation(current);
+    try {
+      const result = await chrome.runtime.sendMessage({ type: RuntimeMessageType.RemoveSite, domain });
+      if (!result?.isOk) throw new Error(result?.msg || t('移除记录失败', 'Failed to remove site'));
+      toast.success(t(`已移除 ${domain} 的同步记录`, `Removed sync record for ${domain}`));
+      setDialog(value => (value?.kind === 'site' && value.domain === domain ? undefined : value));
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('移除记录失败', 'Failed to remove site'));
+    } finally {
+      operationRef.current = undefined;
+      setOperation(undefined);
+    }
+  };
+
   const renderDetails = (site: OverviewRow, animate = false) => (
     <OverviewSiteDetails
       key={site.domain}
@@ -264,6 +283,7 @@ export function OverviewPanel() {
       working={operation?.domain === site.domain ? operation.direction : undefined}
       animate={animate}
       onTransfer={direction => transfer({ direction, domain: site.domain })}
+      onRemove={() => removeSite(site.domain)}
     />
   );
 
@@ -319,7 +339,13 @@ export function OverviewPanel() {
 
   return (
     <div className="overview-console">
-      <DeviceStatus connected={connected} busy={!!operation} operation={operation?.direction} sites={sites} onSync={load} />
+      <DeviceStatus
+        connected={connected}
+        busy={!!operation}
+        operation={operation?.direction === 'remove' ? undefined : operation?.direction}
+        sites={sites}
+        onSync={load}
+      />
 
       <div className="overview-desk">
         <section ref={listCard} className="overview-list-card" aria-label={t('网站列表', 'Site list')}>

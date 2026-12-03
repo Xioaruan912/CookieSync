@@ -13,6 +13,31 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.7.0': {
+    version: '2.7.0',
+    summaryZh: '新增按站忽略 Cookie、总览一键移除记录、配置打包迁移与新版文档：',
+    summaryEn: 'Added per-site cookie ignore rules, one-click site removal in Overview, config backup export/import, and refreshed docs:',
+    highlights: [
+      {
+        titleZh: '单站「忽略指定 Cookie」黑白名单',
+        titleEn: 'Per-Site Ignored Cookie Exclusion',
+        detailZh: '在总览详情「存储」页或 Popup 高级选项填入 cookie 名称，即可防止深浅色主题、语言等非登录偏好跨机互相覆盖。',
+        detailEn: 'Exclude theme/locale cookie names per site in Overview Storage tab or Popup options so devices keep their own UI preferences.',
+      },
+      {
+        titleZh: '总览一键移除云端与本机同步记录',
+        titleEn: 'One-Click Remove Site Record in Overview',
+        detailZh: '在总览右侧详情即可直接清理不再需要的站点同步记录，自动留存回滚快照且不退出当前浏览器登录态。',
+        detailEn: 'Remove unwanted site records straight from Overview inspector with automatic rollback snapshot and intact local login.',
+      },
+      {
+        titleZh: '导出 / 导入脱敏配置备份',
+        titleEn: 'Portable Redacted Config Export / Import',
+        detailZh: '关于页支持一键导出/导入网站名单、逐站开关与同步偏好（绝不含密码或 Cookie），换浏览器或重装系统秒级恢复。',
+        detailEn: 'Export or import allowlist rules, per-site toggles, and preferences from About (zero credentials or cookies) for instant browser migration.',
+      },
+    ],
+  },
   '2.6.16': {
     version: '2.6.16',
     summaryZh: '优化未使用的适配站点状态展示，消除误报红点与弹窗失效提醒：',

@@ -26,16 +26,16 @@
 <table>
   <tr>
     <td width="33.3%" valign="top">
-      <h3>换电脑，自动接班</h3>
-      <p>自动识别你当前正在使用哪台电脑，由正在用的这台负责上传；离开超过 <strong>90 秒</strong>或切到另一台后，闲置电脑自动静默，绝不拿旧记录覆盖新登录。</p>
+      <h3>双机自动交接 · 关系图可视化</h3>
+      <p>自动识别你当前正在使用的电脑单主上传，离开 <strong>90 秒</strong>或切到另一台后静默待机；总览页实时展示本机、私人 WebDAV、对端电脑与手机油猴槽位。</p>
     </td>
     <td width="33.3%" valign="top">
-      <h3>刚登录就同步，随时关网页</h3>
-      <p>新登录的网站几秒内自动加密备份到你的私人网盘；关闭网页前还会补传最后一次改动，没变化时自动跳过，省心不打扰。</p>
+      <h3>25 站专项适配 · 按需防打扰</h3>
+      <p>内置 115 / 百度 / 夸克 / 阿里 / 天翼 / iCloud（双区）、ChatGPT / Claude / DeepSeek、GitHub / Notion / 飞书 / 语雀及 B 站 / 知乎 / 微博 / X 等 <strong>25 站</strong>防降级与家族域同步；支持按站忽略主题等非登录 Cookie、音视频延迟刷新，且仅在名单站按需注入脚本。</p>
     </td>
     <td width="33.3%" valign="top">
-      <h3>115 专属防掉线护盾</h3>
-      <p>针对容易多端互踢的 115 网盘做了专门保护：闲置电脑自动休眠后台标签页防止挤下线（绝不关闭你的网页），状态异常时内置官网同款扫码一键修复。</p>
+      <h3>扫码一键配对 · 多端协同</h3>
+      <p>支持跨机二维码 / 口令盲贴秒配，并配套 <a href="https://github.com/Xioaruan912/CookieSync/tree/tampermonkey">Tampermonkey 手机伴侣版</a>（兼容 iOS Stay / Safari），同时支持一键导出/导入脱敏配置备份。</p>
     </td>
   </tr>
 </table>
@@ -83,10 +83,11 @@
 
 ## 3 步上手
 
-1. **下载安装包**：打开 [最新 Releases](https://github.com/Xioaruan912/CookieSync/releases/latest)，下载 `CookieSync-chrome-版本号.zip` 并解压（不要点网页上的 `Code → Download ZIP`，那是源码）。
-2. **装进浏览器**：打开 `chrome://extensions/` → 右上角打开「开发者模式」→ 点击「加载已解压的扩展程序」选中刚解压的文件夹。
-   > 更新版本时，直接把新解压的文件覆盖原文件夹，再点扩展卡片上的「刷新」即可，**不要先卸载**，所有配置都会保留。
-3. **连上你的私人网盘**：在两台电脑的「同步连接」里填入相同的私人网盘地址与账号密码（支持坚果云等常见 WebDAV 网盘），点「测试连接」通过后保存即可开始自动同步。
+1. **安装扩展（推荐 Chrome 应用商店或 Releases 商店包）**：
+   - Chrome Web Store 审核上架中（详情与提审指南见 [docs/CHROME_WEBSTORE.md](docs/CHROME_WEBSTORE.md)）；
+   - 或打开 [最新 Releases](https://github.com/Xioaruan912/CookieSync/releases/latest) 下载 **`CookieSync-webstore-版本号.zip`** 并解压（不要点网页上的 `Code → Download ZIP`，那是源码）。
+2. **装进浏览器**：打开 `chrome://extensions/` → 打开右上角「开发者模式」→ 点击「加载已解压的扩展程序」选中解压目录（升级时直接覆盖原目录点扩展卡片上的「刷新」，**不要先卸载**，所有配置都会保留）。
+3. **连上你的私人网盘**：在第一台电脑的「同步连接」里填入私人 WebDAV（支持坚果云 / Nextcloud / OpenList / AList）测通并保存；换第二台电脑时可直接点击「跨机配对」把口令**直接粘进 WebDAV 地址框**自动填好全套连接参数！手机端可安装 [Tampermonkey / iOS Stay 伴侣脚本](https://github.com/Xioaruan912/CookieSync/tree/tampermonkey) 共用同一网盘目录。
 
 ---
 
@@ -115,17 +116,17 @@
 你正在二次开发 CookieSync（Chrome / Chromium 登录态同步扩展，仓库根目录为唯一源码真相）。
 请严格遵守以下项目约定：
 
-1. 纯源码仓库与构建方式
+1. 纯源码仓库与商店合规构建
    - 禁止在仓库内提交 node_modules、dist、build、.turbo、ZIP 或真实凭据。
-   - 唯一验证与构建命令：`node scripts/workspace.mjs verify`（快速打包用 `node scripts/workspace.mjs build`），产物输出到同级 `../CookieSync-release/`。
-   - 不要引入需要常驻后台的开发热更新服务器；修改后通过打包产物在 Chrome 加载验证。
+   - 唯一验证与构建命令：`__WEBSTORE__=true node scripts/workspace.mjs verify --output /tmp/cookiesync-verify-out`（快速打包用 `--output /tmp/cookiesync-build`），用完清理 `/tmp` 目录。
+   - `main` 分支专供 Chrome Web Store 发布：禁止引入 `manifest.key`、`downloads` 权限、`activeTab`、全局 `content_scripts`、`web_accessible_resources` 或 `eval()` / `new Function()`，所有脚本严格通过 `scripting` 按需注入。
+   - 不要引入需要常驻后台的开发热更新服务器。
 
 2. 核心架构红线
-   - 登录数据（Cookie / LocalStorage）仅通过 WebDAV 传输，不要重新引入 Gist / KV / Google Drive 等已移除后端。
-   - 保持 `chrome-extension/google-config.json` 中的公钥稳定，切勿修改（会影响跨设备扩展 ID）。
-   - 自动发现仅作用于内置 300 站点名单与用户自定义规则；名单外站点暂停自动收发但不删除数据。
+   - 登录数据（Cookie / LocalStorage）仅通过 WebDAV 传输，不要重新引入 Gist / KV / Google Drive 等已移除后端；更新检测严格遵循 Chrome 应用商店原生 `requestUpdateCheck()`。
+   - 自动发现仅作用于内置 300+ 站点名单与用户自定义规则；名单外站点暂停自动收发但不删数据；支持逐站配置 `ignoredCookies` 排除非登录偏好字段。
    - 语义比对基于解密后的内容摘要（SHA-256），忽略顺序、时间戳和设备 ID；双端同时改动时按写入时间新者胜。
-   - 站点专属健康检查（`packages/shared/lib/siteProfiles`）必须使用只读接口，严禁调用会踢掉其他设备的 SSO 接口。
+   - 站点专属健康检查（`packages/shared/lib/siteProfiles`）必须使用只读接口，未使用站点显示中性灰色（`unused`），严禁调用会踢掉其他设备的 SSO 接口。
    - 严禁在日志中打印 Cookie、Token 或任何明文密码；保留 MIT 许可证与原作者 Jack Lu 署名。
 
 3. 前端视觉规范（Options 设置页）
@@ -146,25 +147,25 @@
 
 <br />
 
-需要 **Node.js 20.12+**（见 `.nvmrc`）与 **pnpm 9.1.1**。依赖与缓存隔离在系统临时目录，安装包输出至同级 `../CookieSync-release/`：
+需要 **Node.js 20.12+**（见 `.nvmrc`）与 **pnpm 9.1.1**。依赖与缓存隔离在系统临时目录，安装包可输出到临时目录：
 
 ```sh
-# 完整编译、类型检查、全量单元测试与打包校验
-node scripts/workspace.mjs verify
+# 完整编译、类型检查、全量单元测试与商店合规打包校验
+__WEBSTORE__=true node scripts/workspace.mjs verify --output /tmp/cookiesync-verify-out
 
 # 仅快速打包已验证源码
-node scripts/workspace.mjs build
+__WEBSTORE__=true node scripts/workspace.mjs build --output /tmp/cookiesync-build
 ```
 
 | 目录 | 职责 |
 | :--- | :--- |
-| `chrome-extension/lib/background/activeDevice/` | 双机活跃监测、单主租约交接、单会话标签页闲置休眠 |
-| `chrome-extension/lib/background/sync/` | 站点发现、1s/4s 快传捕获、云端调和、接班恢复与超限复查 |
-| `packages/shared/lib/` | WebDAV 客户端、Clean-Before-Write 恢复、站点登录档案与语义指纹 |
+| `chrome-extension/lib/background/activeDevice/` | 双机活跃监测、单主租约交接（含持久化 `peers`）、单会话标签页闲置休眠 |
+| `chrome-extension/lib/background/sync/` | 按需注入、站点发现、1s/4s 快传捕获、云端调和、接班恢复与超限复查 |
+| `packages/shared/lib/` | WebDAV 客户端、Clean-Before-Write 恢复、25 站登录档案、配置备份与语义指纹 |
 | `packages/storage/lib/` | 串行防竞争持久化存储、设备身份与运行时诊断状态 |
-| `pages/{options,popup,sidepanel}/` | 设置页（零竖滚横向画廊）、快捷弹窗与侧边栏 |
-| `pages/content/src/` | 轻量页面存储桥与切后台/关页补采 |
-| `docs/` | [WebDAV 进阶说明](docs/WEBDAV.md) · [内置 300 站点名单](docs/SITES.md) |
+| `pages/{options,popup,sidepanel}/` | 设置页（零竖滚横向画廊 + 设备关系图）、快捷弹窗与侧边栏 |
+| `pages/content/src/` | 仅对名单内站点按需注入的轻量页面存储桥与切后台/关页补采 |
+| `docs/` | [WebDAV 进阶说明](docs/WEBDAV.md) · [内置 300 站点名单](docs/SITES.md) · [Chrome Web Store 上架指南](docs/CHROME_WEBSTORE.md) |
 
 </details>
 
@@ -179,7 +180,7 @@ node scripts/workspace.mjs build
 - **旧版本迁移**：
   - 从 `1.6.x` 首次升级：请先备份旧配置与加密密码（固定扩展 ID 的一次性迁移）。
   - 从 `1.11.x` 及之前升级：GitHub Gist、Cloudflare KV 与 Google Drive 后端已移除（旧数据保留不动），配置 WebDAV 后手动推拉各一次即可完成迁移。
-- **更新检查**：每日及启动时自动检查 GitHub Releases，发现新版本或新构建后自动下载并校验安装包；受浏览器安全机制限制，仍需按指引覆盖原目录并刷新扩展。
+- **更新检查**：Chrome Web Store 版本严格遵循商店原生 `requestUpdateCheck()` / `onUpdateAvailable` 更新通道，不额外请求 GitHub 触发误报；更新完成后弹出一次性高亮更新说明卡片。
 
 </details>
 

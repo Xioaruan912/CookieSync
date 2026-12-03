@@ -10,6 +10,7 @@ export interface OverviewSiteConfig {
   autoPull?: boolean;
   sourceUrl?: string;
   includeSessionStorage?: boolean;
+  ignoredCookies?: string[];
 }
 
 export interface OverviewStorageEntry {
@@ -52,6 +53,7 @@ export interface OverviewRow {
   autoPush: boolean;
   autoPull: boolean;
   paused: boolean;
+  ignoredCookies?: string[];
   pending?: {
     capturedAt?: number;
     cookies: number;
@@ -133,6 +135,7 @@ export function buildOverviewRows({
       autoPush,
       autoPull,
       paused,
+      ignoredCookies: config?.ignoredCookies?.length ? config.ignoredCookies : undefined,
       pending: pendingEntry
         ? {
             capturedAt: pendingEntry.capturedAt,

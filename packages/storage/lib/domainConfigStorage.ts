@@ -9,6 +9,8 @@ export type DomainItemConfig = {
   includeSessionStorage?: boolean;
   /** Site switch for IndexedDB capture; undefined follows the global default. */
   includeIndexedDB?: boolean;
+  /** Cookie names excluded from both capture/push and pull/restore on this site. */
+  ignoredCookies?: string[];
 };
 
 export interface DomainConfig {

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { cookieSetDetails, syncCookieDomain, matchesSyncDomain } = await import('../lib/cookie/restore.ts');
+const { cookieSetDetails, syncCookieDomain, matchesSyncDomain, normalizeIgnoredCookieNames } = await import(
+  '../lib/cookie/restore.ts'
+);
 const { collectSiteCookies, canonicalSiteHost, matchesSitePage } = await import('../lib/cookie/restore.ts');
 
 test('arbitrary site discovery keeps www/ports stable and collects parent-path cookies without unrelated domains', async () => {
@@ -111,4 +113,14 @@ test('restores www host-only and family subdomain cookies; keeps session cookies
   const ordinary = cookieSetDetails({ ...cookie, domain: 'www.example.com' }, 'https://www.example.com/');
   assert.ok(ordinary);
   assert.equal(ordinary.expirationDate, undefined);
+});
+
+test('normalizeIgnoredCookieNames trims, deduplicates, drops key=val pairs, and caps length', () => {
+  assert.deepEqual(normalizeIgnoredCookieNames(' theme, locale;  theme\nfoo=bar  dark_mode '), [
+    'theme',
+    'locale',
+    'dark_mode',
+  ]);
+  const overLimit = Array.from({ length: 40 }, (_, i) => `c${i}`);
+  assert.equal(normalizeIgnoredCookieNames(overLimit).length, 30);
 });

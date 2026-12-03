@@ -17,6 +17,7 @@ const reasonLabel: Record<string, string> = {
   'push-all': '全部上传前',
   'pull-site': '单站拉取前',
   'push-site': '单站推送前',
+  'remove-site': '移除站点前',
 };
 
 const size = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;

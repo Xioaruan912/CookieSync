@@ -6,7 +6,7 @@ import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { syncRuntimeStorage } from '@sync-your-cookie/storage/lib/syncRuntimeStorage';
 import { evaluateLoginGuard, type LoginGuardVerdict } from '../siteProfiles';
 import { pickAutomaticStorage, type PendingSyncJob } from './automatic';
-import { collectSiteCookies } from './restore';
+import { collectSiteCookies, normalizeIgnoredCookieNames } from './restore';
 import { indexedDbEnabled, sessionStorageEnabled, type StorageSnapshot } from './storageScope';
 
 export interface CollectedSitePayload {
@@ -46,11 +46,14 @@ export async function collectSitePayload(
   const url = options.sourceUrl || siteConfig?.sourceUrl || `https://${host}`;
   const applyRules = options.applyRules !== false && !!options.rules;
 
-  const rawCookies = await collectSiteCookies(url);
+  const ignoredSet = new Set(normalizeIgnoredCookieNames(siteConfig?.ignoredCookies));
+  const rawCookies = (await collectSiteCookies(url)).filter(cookie => !ignoredSet.has(cookie.name || ''));
   const cookies: ICookie[] = applyRules
     ? [
         ...rawCookies.filter(cookie => isAutomaticCookieAllowed(cookie, host, options.rules!)),
-        ...(previous?.cookies || []).filter(cookie => !isAutomaticCookieAllowed(cookie, host, options.rules!)),
+        ...(previous?.cookies || []).filter(
+          cookie => !ignoredSet.has(cookie.name || '') && !isAutomaticCookieAllowed(cookie, host, options.rules!),
+        ),
       ]
     : rawCookies;
 

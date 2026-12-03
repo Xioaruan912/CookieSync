@@ -1,10 +1,11 @@
 import { useGSAP } from '@gsap/react';
-import { useLocale, type OverviewRow } from '@sync-your-cookie/shared';
+import { normalizeIgnoredCookieNames, useLocale, type OverviewRow } from '@sync-your-cookie/shared';
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { Button, Switch } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { ArrowDownToLine, ArrowUpFromLine, Loader2, QrCode } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, ArrowUpFromLine, Loader2, QrCode, Trash2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import type { TransferDirection } from './DeviceStatus';
 
 gsap.registerPlugin(useGSAP);
@@ -57,23 +58,31 @@ const detailTabs: [DetailTab, string, string][] = [
   ['issues', '异常', 'Issues'],
 ];
 
+export type InspectorAction = TransferDirection | 'remove';
+
 interface Props {
   site: OverviewRow;
   connected: boolean;
   blocked: boolean;
-  working?: TransferDirection;
+  working?: InspectorAction;
   animate?: boolean;
   onTransfer: (direction: TransferDirection) => Promise<void>;
+  onRemove?: () => Promise<void>;
 }
 
-export function OverviewSiteDetails({ site, connected, blocked, working, animate, onTransfer }: Props) {
+export function OverviewSiteDetails({ site, connected, blocked, working, animate, onTransfer, onRemove }: Props) {
   const { isEn, t } = useLocale();
   const section = useRef<HTMLDivElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
-  const lastAction = useRef<TransferDirection>();
+  const lastAction = useRef<InspectorAction>();
   const slideDir = useRef(animate ? 1 : 0);
   const [tab, setTab] = useState<DetailTab>('state');
-  const [confirm, setConfirm] = useState<TransferDirection>();
+  const [confirm, setConfirm] = useState<InspectorAction>();
+  const [ignoredInput, setIgnoredInput] = useState((site.ignoredCookies || []).join(', '));
+
+  useEffect(() => {
+    setIgnoredInput((site.ignoredCookies || []).join(', '));
+  }, [site.domain, site.ignoredCookies]);
   const healthProblem =
     site.health?.state === 'invalid' || site.health?.state === 'unknown'
       ? site.health.message
@@ -117,9 +126,35 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
   );
 
   const complete = async () => {
-    if (!confirm || disabled) return;
+    if (!confirm) return;
+    if (confirm === 'remove') {
+      if (blocked || !onRemove) return;
+      await onRemove();
+      setConfirm(undefined);
+      return;
+    }
+    if (disabled) return;
     await onTransfer(confirm);
     setConfirm(undefined);
+  };
+
+  const commitIgnoredCookies = () => {
+    const next = normalizeIgnoredCookieNames(ignoredInput);
+    const prev = site.ignoredCookies || [];
+    setIgnoredInput(next.join(', '));
+    if (JSON.stringify(next) === JSON.stringify(prev)) return;
+    void domainConfigStorage
+      .updateItem(site.domain, { ignoredCookies: next.length ? next : undefined })
+      .then(() => {
+        toast.success(
+          next.length
+            ? t(`已忽略 ${next.length} 个 Cookie 字段`, `Ignoring ${next.length} cookie(s) for ${site.domain}`)
+            : t('已清空 Cookie 忽略名单', `Cleared ignored cookies for ${site.domain}`),
+        );
+      })
+      .catch(() => {
+        toast.error(t('保存忽略名单失败', 'Failed to save ignored cookies'));
+      });
   };
 
   const healthExpired = site.health?.state === 'invalid';
@@ -142,6 +177,26 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
           [t('本地存储', 'LocalStorage'), site.cached?.localStorageItems ?? 0],
           [t('会话存储', 'SessionStorage'), site.cached?.sessionStorageItems ?? 0],
           ['IndexedDB', site.cached?.indexedDBRecords ?? 0],
+          [
+            t('忽略 Cookie', 'Ignored cookies'),
+            <input
+              key={`ignored-${site.domain}`}
+              type="text"
+              value={ignoredInput}
+              disabled={blocked}
+              aria-label={t(`${site.domain} 忽略的 Cookie`, `Ignored cookies for ${site.domain}`)}
+              placeholder={t('如 theme, locale', 'e.g. theme, locale')}
+              onChange={event => setIgnoredInput(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  (event.currentTarget as HTMLInputElement).blur();
+                }
+              }}
+              onBlur={commitIgnoredCookies}
+              className="w-44 max-w-full rounded-md border border-[var(--sbo-line)] bg-transparent px-2 py-0.5 text-right text-xs outline-none focus:border-[var(--sbo-ink)]"
+            />,
+          ],
           ...(skippedCount > 0 ? [[t('已跳过超大缓存', 'Skipped oversized items'), t(`${skippedCount} 项（不影响登录）`, `${skippedCount} items (login unaffected)`)]] : []),
           ...(skippedIdb.length > 0 ? [[t('已跳过 IDB 仓库', 'Skipped IDB stores'), skippedIdb.join(', ')]] : []),
         ]
@@ -246,9 +301,14 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
       <div className="overview-inspector-body">
         {confirm ? (
           <p role="status" className="overview-confirm-text">
-            {confirm === 'push'
-              ? t('将当前站点的数据合并到云端。', 'Merge this site’s local session into the cloud snapshot.')
-              : t('将把云端数据应用到本机，并刷新该站点已打开的页面。', 'Restore the cloud session locally and reload open tabs for this site.')}
+            {confirm === 'remove'
+              ? t(
+                  '将从云端同步文件及本机登记列表中移除此网站（不会退出当前浏览器的登录状态，并自动留存回滚快照）。',
+                  'Removes this site from your cloud sync file and local list (keeps your current browser login intact and saves a rollback snapshot).',
+                )
+              : confirm === 'push'
+                ? t('将当前站点的数据合并到云端。', 'Merge this site’s local session into the cloud snapshot.')
+                : t('将把云端数据应用到本机，并刷新该站点已打开的页面。', 'Restore the cloud session locally and reload open tabs for this site.')}
           </p>
         ) : tab === 'issues' && hasIssues ? (
           <ul className="overview-issues">
@@ -275,10 +335,16 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
               ref={confirmButton}
               size="sm"
               className="ov-btn-primary"
-              disabled={disabled}
+              disabled={confirm === 'remove' ? blocked : disabled}
               onClick={() => void complete()}>
               {working ? <Loader2 className="overview-spinner" size={14} aria-hidden="true" /> : null}
-              {working ? t('处理中…', 'Working…') : confirm === 'push' ? t('确认推送', 'Confirm Push') : t('确认拉取', 'Confirm Pull')}
+              {working
+                ? t('处理中…', 'Working…')
+                : confirm === 'remove'
+                  ? t('确认移除', 'Confirm Remove')
+                  : confirm === 'push'
+                    ? t('确认推送', 'Confirm Push')
+                    : t('确认拉取', 'Confirm Pull')}
             </Button>
             <Button
               size="sm"
@@ -322,6 +388,21 @@ export function OverviewSiteDetails({ site, connected, blocked, working, animate
                   <QrCode size={14} aria-hidden="true" />
                   {t('去扫码修复', 'Repair Login')}
                 </a>
+              </Button>
+            ) : null}
+            {onRemove ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="ov-btn-outline"
+                disabled={blocked}
+                data-action="remove"
+                onClick={() => {
+                  lastAction.current = 'remove';
+                  setConfirm('remove');
+                }}>
+                <Trash2 size={14} aria-hidden="true" />
+                {t('移除记录', 'Remove')}
               </Button>
             ) : null}
           </>

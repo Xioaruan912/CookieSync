@@ -404,3 +404,60 @@ test('manual confirmation clears only the original pending revision and preserve
   await settleManualSync('115.com', 'new', 'C');
   assert.equal(await getPendingRevision('115.com'), undefined);
 });
+
+test('per-site ignoredCookies excludes preference cookies from push and preserves local ones on pull', async () => {
+  const { collectSitePayload } = require('../lib/cookie/siteTransfer.ts');
+  const { pullAndSetCookies } = require('../lib/cookie/withStorage.ts');
+  const { domainConfigStorage } = require('@sync-your-cookie/storage/lib/domainConfigStorage');
+
+  const jar = [
+    { name: 'session', value: 'auth-1', domain: '.example.org', path: '/', secure: true, httpOnly: true },
+    { name: 'theme', value: 'local-dark', domain: '.example.org', path: '/', secure: true, httpOnly: false },
+    { name: 'locale', value: 'zh-CN', domain: '.example.org', path: '/', secure: true, httpOnly: false },
+  ];
+  const removed = [];
+  const written = [];
+  chrome.runtime = {};
+  chrome.tabs = { query: async () => [] };
+  chrome.cookies = {
+    getAll: async () => jar.map(item => ({ ...item })),
+    remove: (detail, callback) => {
+      removed.push(detail.name);
+      callback?.(detail);
+    },
+    set: (detail, callback) => {
+      written.push({ name: detail.name, value: detail.value });
+      callback?.({ ...detail });
+    },
+  };
+
+  await domainConfigStorage.updateItem('example.org', {
+    autoPush: true,
+    autoPull: true,
+    ignoredCookies: ['theme', 'locale'],
+  });
+  const payload = await collectSitePayload('example.org', { sourceUrl: 'https://example.org/' });
+  assert.deepEqual(
+    payload.cookies.map(c => c.name),
+    ['session'],
+    'ignoredCookies must be omitted from captured upload payloads',
+  );
+
+  await pullAndSetCookies('https://example.org/', 'example.org', false, {
+    domainCookieMap: {
+      'example.org': {
+        cookies: [
+          { name: 'session', value: 'cloud-auth-2', domain: '.example.org', path: '/', session: true, secure: true },
+          { name: 'theme', value: 'cloud-light', domain: '.example.org', path: '/', session: true, secure: true },
+          { name: 'locale', value: 'en-US', domain: '.example.org', path: '/', session: true, secure: true },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(
+    written.map(item => item.name),
+    ['session'],
+    'ignoredCookies in cloud snapshots must not overwrite local browser preferences',
+  );
+  assert.ok(!removed.includes('theme') && !removed.includes('locale'), 'local ignored cookies must never be deleted');
+});

@@ -1,8 +1,10 @@
 import { useGSAP } from '@gsap/react';
 import {
   isUpdateForInstalledRelease,
+  parseConfigBackup,
   releasesPageUrl,
   RuntimeMessageType,
+  serializeConfigBackup,
   useLocale,
   useStorageSuspense,
 } from '@sync-your-cookie/shared';
@@ -10,12 +12,24 @@ import { autoSyncStatusStorage } from '@sync-your-cookie/storage/lib/autoSyncSta
 import { domainConfigStorage } from '@sync-your-cookie/storage/lib/domainConfigStorage';
 import { settingsStorage } from '@sync-your-cookie/storage/lib/settingsStorage';
 import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
+import { readSiteRules, storeSiteRules } from '@sync-your-cookie/storage/lib/sitePolicyStorage';
 import { updateStatusStorage } from '@sync-your-cookie/storage/lib/updateStatusStorage';
 import { webdavStorage } from '@sync-your-cookie/storage/lib/webdavStorage';
 import { Button } from '@sync-your-cookie/ui';
 import gsap from 'gsap';
-import { ArrowUpRight, Check, ClipboardCopy, Heart, Loader2, RefreshCw, RotateCw, ShieldCheck } from 'lucide-react';
-import { useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  ClipboardCopy,
+  Download,
+  Heart,
+  Loader2,
+  RefreshCw,
+  RotateCw,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'sonner';
 
 gsap.registerPlugin(useGSAP);
@@ -27,6 +41,91 @@ export function AboutSettings() {
   const update = useStorageSuspense(updateStatusStorage);
   const [checking, setChecking] = useState(false);
   const [copiedDiag, setCopiedDiag] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const exportBackup = async () => {
+    if (backingUp) return;
+    setBackingUp(true);
+    try {
+      const [rules, domains, settings] = await Promise.all([
+        readSiteRules(),
+        domainConfigStorage.get(),
+        settingsStorage.get(),
+      ]);
+      const json = serializeConfigBackup({
+        appVersion: currentVersion,
+        rules,
+        domainMap: domains.domainMap || {},
+        settings,
+      });
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `CookieSync-config-${stamp}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(
+        t(
+          `已导出配置备份（${Object.keys(rules).length} 条规则，${Object.keys(domains.domainMap || {}).length} 个站点；不含密码或 Cookie）`,
+          `Exported backup (${Object.keys(rules).length} rules, ${Object.keys(domains.domainMap || {}).length} sites; zero passwords or cookies)`,
+        ),
+      );
+    } catch {
+      toast.error(t('导出配置备份失败', 'Failed to export config backup'));
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const importBackup = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBackingUp(true);
+    try {
+      const raw = await file.text();
+      const parsed = parseConfigBackup(raw);
+      await storeSiteRules(parsed.rules);
+      await domainConfigStorage.set(current => ({
+        domainMap: {
+          ...(current?.domainMap || {}),
+          ...parsed.domainMap,
+        },
+      }));
+      const currentSettings = await settingsStorage.get();
+      const nextSettings = { ...parsed.settings };
+      let missingEncPassword = false;
+      if (nextSettings.encryptionEnabled && !currentSettings.encryptionPassword?.trim()) {
+        delete nextSettings.encryptionEnabled;
+        missingEncPassword = true;
+      }
+      if (Object.keys(nextSettings).length) {
+        await settingsStorage.update(nextSettings);
+      }
+      const ruleCount = Object.keys(parsed.rules).length;
+      const siteCount = Object.keys(parsed.domainMap).length;
+      toast.success(
+        missingEncPassword
+          ? t(
+              `已导入 ${ruleCount} 条规则与 ${siteCount} 站配置；请在「高级设置 → 隐私加密」填写加密密码后开启加密`,
+              `Imported ${ruleCount} rules & ${siteCount} sites; set your encryption password in Advanced → Security to enable E2E encryption`,
+            )
+          : t(
+              `已成功导入 ${ruleCount} 条网站规则与 ${siteCount} 个站点配置`,
+              `Imported ${ruleCount} site rules & ${siteCount} site settings`,
+            ),
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('导入配置备份失败', 'Failed to import config backup'));
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const copyDiagnostics = async () => {
     try {
@@ -174,6 +273,32 @@ export function AboutSettings() {
                 {copiedDiag ? <Check size={14} aria-hidden="true" /> : <ClipboardCopy size={14} aria-hidden="true" />}
                 {copiedDiag ? t('已复制诊断信息', 'Copied') : t('复制诊断信息', 'Copy Diagnostics')}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="adapt-btn-outline"
+                disabled={backingUp}
+                onClick={() => void exportBackup()}>
+                <Download size={14} aria-hidden="true" />
+                {t('导出配置备份', 'Export Config')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="adapt-btn-outline"
+                disabled={backingUp}
+                onClick={() => importInputRef.current?.click()}>
+                <Upload size={14} aria-hidden="true" />
+                {t('导入配置备份', 'Import Config')}
+              </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                aria-hidden="true"
+                onChange={event => void importBackup(event)}
+              />
             </div>
 
             <p className="about-sub">

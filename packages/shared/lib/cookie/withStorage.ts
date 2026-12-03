@@ -1,6 +1,12 @@
 import { domainContentHash, cookieContentHash, localStorageContentHash } from './fingerprint';
 import { setSyncBaseline, getPendingRevision, settleManualSync } from './syncIdentity';
-import { collectSiteCookies, cookieSetDetails, matchesSiteScope, syncCookieDomain } from './restore';
+import {
+  collectSiteCookies,
+  cookieSetDetails,
+  matchesSiteScope,
+  normalizeIgnoredCookieNames,
+  syncCookieDomain,
+} from './restore';
 import { pageOrigin, selectScopedItems, sessionStorageEnabled, indexedDbEnabled } from './storageScope';
 import { readRemoteCookiesBundle, type RemoteCookieBundle } from './remoteStore';
 import { siteProfileFor } from '../siteProfiles';
@@ -438,14 +444,19 @@ const restoreCookieMap = async (
   cookieFilter?: (cookie: ICookie) => boolean,
 ): Promise<{ cookieMap: Cookie; changed: boolean }> => {
   const cookieMap = providedMap || (await pullCookies());
+  const siteConfig = (await domainConfigStorage.get()).domainMap[host];
+  const ignoredSet = new Set(normalizeIgnoredCookieNames(siteConfig?.ignoredCookies));
+  const effectiveFilter =
+    ignoredSet.size > 0 || cookieFilter
+      ? (cookie: ICookie) => !ignoredSet.has(cookie.name || '') && (!cookieFilter || cookieFilter(cookie))
+      : undefined;
   const cookieDetails = (cookieMap?.domainCookieMap?.[host]?.cookies || []).filter(
-    cookie => !cookieFilter || cookieFilter(cookie),
+    cookie => !effectiveFilter || effectiveFilter(cookie),
   );
   const settingsInfo = await settingsStorage.get();
   const storedLocal = cookieMap?.domainCookieMap?.[host]?.localStorageItems || [];
   const storedSession = cookieMap?.domainCookieMap?.[host]?.sessionStorageItems || [];
   const storedIdb = (cookieMap?.domainCookieMap?.[host]?.indexedDBRecords || []) as IndexedDbRecordLike[];
-  const siteConfig = (await domainConfigStorage.get()).domainMap[host];
   const sessionEnabled = sessionStorageEnabled(settingsInfo.includeSessionStorage, siteConfig?.includeSessionStorage);
   const idbEnabled = indexedDbEnabled(settingsInfo.includeIndexedDB, siteConfig?.includeIndexedDB);
   const localStorageItems = settingsInfo.includeLocalStorage === false ? [] : storedLocal;
@@ -453,7 +464,7 @@ const restoreCookieMap = async (
   const idbItems = idbEnabled ? storedIdb : [];
 
   if (
-    cookieFilter &&
+    effectiveFilter &&
     !cookieDetails.length &&
     !localStorageItems.length &&
     !sessionItems.length &&
@@ -477,7 +488,7 @@ const restoreCookieMap = async (
   const eligible = cookieDetails.filter(cookie => !!cookieSetDetails(cookie, activeTabUrl));
   const wanted = new Set(eligible.map(cookie => `${cookie.domain}|${cookie.path || '/'}|${cookie.name}`));
   const relevant = actual.filter(cookie => wanted.has(`${cookie.domain}|${cookie.path || '/'}|${cookie.name}`));
-  const removedStaleCount = await removeStaleConflictingCookies(host, activeTabUrl, actual, eligible, cookieFilter);
+  const removedStaleCount = await removeStaleConflictingCookies(host, activeTabUrl, actual, eligible, effectiveFilter);
   const cookiesChanged =
     removedStaleCount > 0 || (await cookieContentHash(relevant)) !== (await cookieContentHash(eligible));
 
