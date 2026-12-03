@@ -13,6 +13,19 @@ export interface ReleaseNoteEntry {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNoteEntry> = {
+  '2.7.1': {
+    version: '2.7.1',
+    summaryZh: '精简弹窗与工具栏角标提示，去掉常驻红色失效告警横幅：',
+    summaryEn: 'Simplified Popup and toolbar badge visuals by removing intrusive expired-site red alerts:',
+    highlights: [
+      {
+        titleZh: '移除弹窗失效报错横幅与工具栏 ! 告警角标',
+        titleEn: 'Removed Popup Expiry Alert Banner & Toolbar ! Badge',
+        detailZh: '打开弹窗不再出现刺眼的红色「等 X 站登录已失效 · 去修复」横幅或工具栏 ! 红标，适配状态保持中性简洁展示。',
+        detailEn: 'Removed intrusive red session-expired banners in Popup and the persistent ! badge from the toolbar icon for a cleaner interface.',
+      },
+    ],
+  },
   '2.7.0': {
     version: '2.7.0',
     summaryZh: '新增按站忽略 Cookie、总览一键移除记录、配置打包迁移与新版文档：',

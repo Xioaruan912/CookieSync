@@ -1,6 +1,5 @@
 import { autoSyncStatusStorage, type AutoSyncStatus } from '@sync-your-cookie/storage/lib/autoSyncStatusStorage';
 import { domainStatusStorage } from '@sync-your-cookie/storage/lib/domainStatusStorage';
-import { siteHealthStorage } from '@sync-your-cookie/storage/lib/siteHealthStorage';
 
 export interface BadgeDisplay {
   text: string;
@@ -20,8 +19,7 @@ let initialized = false;
  * 3. Active takeover ('⇄')
  * 4. Active push/pull transfer ('⇅' / '↑' / '↓')
  * 5. Pending upload queue count ('1'..'99')
- * 6. Expired adapted site session ('!')
- * 7. Idle ('')
+ * 6. Idle ('')
  */
 export function computeBadgeDisplay(input: {
   error?: string | null;
@@ -32,7 +30,6 @@ export function computeBadgeDisplay(input: {
   pendingCount?: number;
   deviceRole?: 'active' | 'standby' | 'taking-over';
   activeDeviceName?: string;
-  expiredDomains?: string[];
 }): BadgeDisplay {
   if (input.error) {
     return { text: '!', color: '#D93829', title: `CookieSync：${input.error}` };
@@ -60,15 +57,6 @@ export function computeBadgeDisplay(input: {
       title: `CookieSync：${count} 个网站待上传`,
     };
   }
-  const expired = input.expiredDomains || [];
-  if (expired.length > 0) {
-    const preview = expired.slice(0, 3).join('、') + (expired.length > 3 ? ` 等 ${expired.length} 站` : '');
-    return {
-      text: '!',
-      color: '#E05A2B',
-      title: `CookieSync：${preview} 登录已失效，点击查看修复`,
-    };
-  }
   const roleLabel =
     input.deviceRole === 'standby'
       ? input.activeDeviceName
@@ -87,10 +75,9 @@ export function computeBadgeDisplay(input: {
 export async function refreshBadge(): Promise<void> {
   if (!chrome.action?.setBadgeText) return;
   try {
-    const [domainStatus, syncStatus, siteHealth] = await Promise.all([
+    const [domainStatus, syncStatus] = await Promise.all([
       domainStatusStorage.get(),
       autoSyncStatusStorage.get(),
-      siteHealthStorage.get(),
     ]);
     // Auto-expire transient command error after 2 minutes, success after 2.5s.
     if (transientError && Date.now() - transientError.at > 2 * 60000) {
@@ -99,9 +86,6 @@ export async function refreshBadge(): Promise<void> {
     if (transientSuccess && Date.now() - transientSuccess.at > 3000) {
       transientSuccess = null;
     }
-    const expiredDomains = Object.entries(siteHealth || {})
-      .filter(([, entry]) => entry?.state === 'invalid')
-      .map(([domain]) => domain);
     const display = computeBadgeDisplay({
       error: transientError?.message || null,
       success: transientSuccess?.message || null,
@@ -111,7 +95,6 @@ export async function refreshBadge(): Promise<void> {
       pendingCount: syncStatus.pendingCount,
       deviceRole: syncStatus.deviceRole,
       activeDeviceName: syncStatus.activeDeviceName,
-      expiredDomains,
     });
     await chrome.action.setBadgeBackgroundColor({ color: display.color });
     await chrome.action.setBadgeText({ text: display.text });
@@ -151,6 +134,5 @@ export function initBadgeController() {
   initialized = true;
   domainStatusStorage.subscribe(() => void refreshBadge());
   autoSyncStatusStorage.subscribe(() => void refreshBadge());
-  siteHealthStorage.subscribe(() => void refreshBadge());
   void refreshBadge();
 }

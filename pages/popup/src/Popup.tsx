@@ -33,7 +33,6 @@ import {
   RefreshCw,
   RotateCw,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -135,20 +134,16 @@ const Popup = () => {
               ? t(`登录有效（${healthEntry.userName}）`, `Valid (${healthEntry.userName})`)
               : t('登录有效', 'Session Valid')
             : healthEntry?.state === 'invalid'
-              ? t('登录已失效', 'Session Expired')
+              ? t('未登录', 'Not signed in')
               : healthEntry?.state === 'unknown'
-                ? t('验证未完成', 'Check Incomplete')
+                ? t('待验证', 'Unverified')
                 : t('尚未验证', 'Not Verified')
           : healthEntry?.state === 'invalid' || healthEntry?.loginKeysMissing
-            ? t('缺少登录凭证', 'Missing Cookies')
+            ? t('未登录', 'Not signed in')
             : healthEntry?.checkedAt
               ? t('登录要素齐全', 'Cookies OK')
               : t('未检查', 'Unchecked')
     : '';
-  const healthBad = healthEntry?.state === 'invalid';
-  const otherExpiredDomains = Object.entries(health || {})
-    .filter(([host, entry]) => host !== healthProfile?.domain && entry?.state === 'invalid')
-    .map(([host]) => host);
   const background = settings.backgroundSync !== false;
   const registered = !!config.domainMap[domain];
   const autoPush = domainItemConfig.autoPush !== false;
@@ -327,7 +322,7 @@ const Popup = () => {
           <span className="cc-live-tag">
             <span
               className="cc-dot"
-              data-state={!connected ? 'warn' : healthBad ? 'warn' : isStandby ? 'standby' : listed ? 'live' : 'idle'}
+              data-state={!connected ? 'warn' : isStandby ? 'standby' : listed ? 'live' : 'idle'}
               aria-hidden="true"
             />
             {domain ? (policy ? siteState : t('正在读取名单…', 'Loading allowlist…')) : t('当前页无需同步', 'No sync needed')}
@@ -525,12 +520,12 @@ const Popup = () => {
       ) : null}
 
       {healthProfile ? (
-        <div className="cc-link-row" data-state={healthBad ? 'warn' : healthEntry?.state}>
+        <div className="cc-link-row" data-state={healthEntry?.state === 'ok' ? 'ok' : undefined}>
           <button
             type="button"
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
             onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })}>
-            {healthBad ? <ShieldAlert size={14} className="shrink-0" /> : <ShieldCheck size={14} className="shrink-0" />}
+            <ShieldCheck size={14} className="shrink-0" />
             <span className="truncate">
               {healthProfile.domain} · {healthText}
             </span>
@@ -545,39 +540,8 @@ const Popup = () => {
               <RefreshCw size={11} className={verifyingHealth ? 'animate-spin' : undefined} aria-hidden="true" />
               <span>{t('验证', 'Check')}</span>
             </button>
-            {healthBad && (healthProfile.qrLogin || healthProfile.loginPageUrl) ? (
-              <button
-                type="button"
-                className="font-semibold"
-                onClick={() =>
-                  void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })
-                }>
-                {t('去修复 →', 'Fix →')}
-              </button>
-            ) : null}
           </span>
         </div>
-      ) : null}
-
-      {otherExpiredDomains.length > 0 ? (
-        <button
-          type="button"
-          className="cc-link-row"
-          data-state="warn"
-          onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options/index.html#adaptations') })}>
-          <span className="flex min-w-0 items-center gap-2">
-            <ShieldAlert size={14} className="shrink-0" aria-hidden="true" />
-            <span className="truncate">
-              {otherExpiredDomains.length === 1
-                ? t(`${otherExpiredDomains[0]} 登录已失效`, `${otherExpiredDomains[0]} session expired`)
-                : t(
-                    `${otherExpiredDomains[0]} 等 ${otherExpiredDomains.length} 站登录已失效`,
-                    `${otherExpiredDomains[0]} +${otherExpiredDomains.length - 1} expired`,
-                  )}
-            </span>
-          </span>
-          <span className="shrink-0 font-semibold">{t('去修复 →', 'Fix →')}</span>
-        </button>
       ) : null}
 
       {(update.state === 'available' || update.state === 'ready') &&
